@@ -33,6 +33,3 @@ for reviewers to try from a browser without an account.
 - Prefer strict TypeScript and pnpm. Keep setup and demo instructions current.
 - Prefer the installed `cf` CLI and `cloudflare.config.ts`. Consult the Cloudflare
   and cf-cli skills first. Add relevant Cloudflare marketplace skills as needed.
-- Automatically commit each meaningful iteration after running relevant checks.
-  Stage only the changes for that iteration and leave unrelated work untouched.
-  Keep commits local unless the user asks to push.
