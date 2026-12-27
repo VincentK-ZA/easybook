@@ -88,3 +88,29 @@ test("only the guest can restore a chat or send to it", async () => {
   );
   assert.equal((await restored.json()).chats.length, 1);
 });
+
+test("greetings get a conversational reply even if the model attempts a lookup", async () => {
+  const ctx = { provider: { list: assert.fail }, chat: "1" };
+  for (const greeting of ["Hello!", "Hi there 👋", "Good morning", "Hey, how are you?"]) {
+    const ai = {
+      run: async (_, { tools = [] }) => {
+        assert.ok(!tools.some((t) => t.function.name === "bookings"));
+        return { tool_calls: [{ name: "bookings", arguments: {} }] };
+      },
+    };
+    const state = await turn(ai, { messages: [] }, greeting, ctx);
+    assert.match(state.messages.at(-1).content, /Hi!/);
+  }
+});
+
+test("a greeting with a reservation request still allows lookup", async () => {
+  const ai = {
+    run: async (_, { tools }) => {
+      assert.ok(tools.some((t) => t.function.name === "bookings"));
+      return { tool_calls: [{ name: "bookings", arguments: {} }] };
+    },
+  };
+  const ctx = { provider: { list: async () => [] }, chat: "1" };
+  const state = await turn(ai, { messages: [] }, "Hi, can I see my reservations?", ctx);
+  assert.equal(state.messages.at(-1).content, "You have no reservations.");
+});

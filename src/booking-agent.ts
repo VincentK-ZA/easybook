@@ -99,6 +99,20 @@ export async function turn(ai: Ai, state: State, message: string, ctx?: Context)
       "That confirmation is no longer active. Check “My bookings” or request a new quote.",
     );
   }
+  // A parameterless lookup is an easy fallback for the model. Only expose it
+  // when the guest is asking about an existing stay, and enforce that on dispatch.
+  const lookup =
+    /\b(?:my|our|existing|upcoming|current|past|previous|check|show|list|view|find|retrieve|status|reference|confirmed|approved|booked|reserved|do i have)\b/i.test(
+      message,
+    ) &&
+    /\b(?:bookings?|reservations?|stays?|trips?|status|reference|confirmed|approved|booked|reserved)\b/i.test(
+      message,
+    );
+  const greeting =
+    /^(?:hi+|hey+|hello+|howdy|good (?:morning|afternoon|evening))(?: there| easybook)?[\s!.,?👋]*$/iu.test(
+      message,
+    );
+  const available = greeting ? [] : tools.filter((t) => t.function.name !== "bookings" || lookup);
   const result = await ai.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
     messages: [
       {
@@ -107,16 +121,20 @@ export async function turn(ai: Ai, state: State, message: string, ctx?: Context)
 Today is ${new Date().toISOString().slice(0, 10)} UTC. Use tools for all demo property data.
 Ask for missing dates and guest count before quoting. Never invent availability, policies,
 prices or booking outcomes. Only exact guest commands shown with an offer can commit it.
-Use bookings to find references. Never claim to book or cancel yourself.`,
+Respond to greetings and general questions conversationally without calling tools.
+Only list reservations when the guest asks about an existing stay. Never claim to book or cancel yourself.`,
       },
       ...messages,
     ],
-    tools,
+    ...(available.length ? { tools: available } : {}),
     max_tokens: 400,
   });
   if (ctx && typeof result === "object" && "tool_calls" in result && result.tool_calls?.length) {
     const [call] = result.tool_calls;
     if (result.tool_calls.length !== 1) return reply("Please request one action at a time.");
+    if (!available.some((t) => t.function.name === call.name)) {
+      return reply("Hi! How can I help with your stay?");
+    }
     if (call.name === "bookings") return bookings();
     let args: unknown = call.arguments ?? {};
     if (typeof args === "string") {
