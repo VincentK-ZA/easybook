@@ -42,7 +42,7 @@ function append(text, className) {
   const bubble = document.createElement("p");
   bubble.className = className;
   bubble.textContent = text;
-  const path = text.match(/Awaiting approval · (\/review\/[a-f0-9-]{36})/);
+  const path = text.match(/(\/review\/[a-f0-9-]{36})/);
   if (className === "reply" && path) {
     const link = document.createElement("a");
     link.href = path[1];

@@ -58,17 +58,66 @@ test("pending groups do not hold inventory and approval cannot override repricin
   }
 });
 
-test("only explicit chat commands commit the displayed quote and cancellation", async () => {
+function model(...responses) {
+  return {
+    async run(_, { messages, tools }) {
+      assert.deepEqual(tools.map((t) => t.function.name), ["quote", "bookings", "book", "cancel"]);
+      const next = responses.shift();
+      assert.ok(next);
+      return typeof next === "function" ? next(messages) : next;
+    },
+  };
+}
+
+const call = (name, args = {}) => ({ name, arguments: args });
+const output = (messages) => JSON.parse(messages.at(-1).content).output;
+
+test("natural follow-ups book and cancel a previously reviewed stay", async () => {
   const { p } = setup();
   const ctx = { provider: p, chat: "1", start: (row) => p.settle(row.id) };
-  const call = (name, args) => ({ run: async () => ({ tool_calls: [{ name, arguments: args }] }) });
-  const offer = await turn(call("quote", stay), { messages: [] }, "price?", ctx);
+  const ask = (state, text, ...responses) => turn(model(...responses), state, text, ctx);
+  const hello = await ask({ messages: [] }, "Hi", { response: "Hello!" });
+  const quote = await ask(hello, "Compare stays and check my trips",
+    { tool_calls: [call("bookings"), call("quote", JSON.stringify(stay)),
+      call("quote", { ...stay, departure: "2099-01-04" })] },
+    (messages) => {
+      assert.deepEqual(JSON.parse(messages.at(-3).content).output, []);
+      assert.equal(output(messages)[0].departure, "2099-01-04");
+      return { response: "Would you like the three-night Studio stay?" };
+    });
   assert.deepEqual(await p.list(), []);
-  const booked = await turn(null, offer, "Book Studio", ctx);
-  const [row] = await p.list();
-  assert.equal(row.status, "confirmed");
-  const cancel = await turn(call("cancel", { reference: row.id }), booked, "cancel", ctx);
+  const offer = quote.offers.findIndex((q) => q.unit === "Studio" && q.departure === "2099-01-04") + 1;
+  const booked = await ask(quote, "Yes, let's do that",
+    { tool_calls: [call("book", { offer })] },
+    (messages) => {
+      assert.equal(output(messages).status, "processing");
+      return { tool_calls: [call("bookings")] };
+    },
+    (messages) => {
+      assert.equal(output(messages)[0].status, "confirmed");
+      return { response: "Your Studio is confirmed." };
+    });
+  assert.equal((await p.list())[0].departure, "2099-01-04");
+  const preview = await ask(booked, "I need to cancel",
+    { tool_calls: [call("bookings")] }, { response: "Cancel your Studio stay?" });
   assert.equal((await p.list())[0].status, "confirmed");
-  await turn(null, cancel, "Confirm cancellation", ctx);
+  const cancelled = await ask(preview, "Yes, cancel that one",
+    { tool_calls: [call("cancel", { booking: 1 })] },
+    (messages) => {
+      assert.equal(output(messages).status, "cancelled");
+      return { response: "I've cancelled your stay." };
+    });
+  assert.equal(cancelled.messages.at(-1).content, "I've cancelled your stay.");
   assert.equal((await p.list())[0].status, "cancelled");
+});
+
+test("a model cannot create a quote and accept it in the same turn", async () => {
+  const { p } = setup();
+  const ai = model({ tool_calls: [call("quote", stay), call("book", { offer: 1 })] },
+    (messages) => {
+      assert.ok(output(messages).error);
+      return { response: "Would you like to proceed?" };
+    });
+  await turn(ai, { messages: [] }, "Check availability", { provider: p, chat: "1", start: assert.fail });
+  assert.deepEqual(await p.list(), []);
 });

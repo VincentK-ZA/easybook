@@ -5,9 +5,9 @@ and holiday rentals. The goal is to let guests check availability, get a quote
 and manage a stay by chat or email.
 
 **Try the browser demo without a guest account.** Ask “What’s available for
-two guests from 10 to 12 June next year?” Reply with the exact command shown
-under a quote, then send **My bookings** to see the result. To cancel, ask
-to cancel the confirmed reference and follow the confirmation prompt.
+two guests from 10 to 12 June next year?” Confirm your choice in your own
+words, then ask about your bookings to see the result. To cancel, identify
+the stay and confirm when asked.
 
 For six to eight guests, open the demo back-office link and approve the
 quote first. Anyone with that link can approve that one offer. All prices
