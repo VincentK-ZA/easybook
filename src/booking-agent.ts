@@ -1,8 +1,9 @@
-import { validStay, type Provider, type Quote, type Reservation, type Stay } from "./provider.ts";
+import type { Debug } from "./debug.ts";
+import { stayError, validStay, type Provider, type Quote, type Reservation, type Stay } from "./provider.ts";
 
 export type Message = { role: "user" | "assistant"; content: string };
 export type State = { messages: Message[]; offers?: Quote[]; confirmed?: Reservation[] };
-type Context = { provider: Provider; start: (row: Reservation) => Promise<void>; chat: string };
+type Context = { debug?: Debug; provider: Provider; start: (row: Reservation) => Promise<void>; chat: string };
 
 function tool(
   name: string,
@@ -19,7 +20,7 @@ function tool(
   };
 }
 const tools = [
-  tool("quote", "Check availability and total prices for one unit", {
+  tool("quote", "List available units and stay totals for the requested dates and guest count", {
     arrival: { type: "string", description: "Check-in YYYY-MM-DD" },
     departure: { type: "string", description: "Checkout YYYY-MM-DD" },
     party: { type: "integer", description: "Number of guests" },
@@ -52,6 +53,8 @@ function reservation(r: Reservation, chat: string) {
 }
 
 export async function turn(ai: Ai, state: State, message: string, ctx?: Context): Promise<State> {
+  const debug = ctx?.debug;
+  debug?.("turn.start", { message, history: state.messages.length });
   const messages: Message[] = [...state.messages.slice(-20), { role: "user", content: message }];
   const offers: Quote[] = [];
   const confirmed = [...(state.confirmed ?? [])];
@@ -64,8 +67,10 @@ export async function turn(ai: Ai, state: State, message: string, ctx?: Context)
       role: "system",
       content: `You are EasyBook, a concise accommodation assistant. Today is ${new Date().toISOString().slice(0, 10)} UTC.
 Respond naturally to greetings and questions. Use tools for property data and existing stays.
-Ask for missing dates and guest count before quoting. Present the unit, dates, guest count
-and total with currency. Groups of six or more require manager approval.
+Ask for missing dates and guest count before quoting. Always call quote before claiming availability.
+The chat displays each returned unit, dates, guest count and stay total below your reply.
+Refer to options by their exact unit names and ask which the guest prefers. Use only the
+provider currency (ZAR, South African rand), never dollars. Groups of six or more require manager approval.
 Only book after the guest explicitly accepts a specific offer. Before cancellation, look up
 the stay, summarize it and ask for confirmation. Only cancel after a clear affirmative reply.
 Clarify ambiguous choices. Never require special wording or expose internal tool numbers.
@@ -100,7 +105,8 @@ Previous conversation data (may be stale, use bookings for current status): ${JS
     if (!args || typeof args !== "object") return { error: "Missing arguments" };
     if (name === "quote") {
       const stay = args as Stay;
-      if (!validStay(stay)) return { error: "Invalid dates or guest count" };
+      const error = stayError(stay);
+      if (error) return { error };
       return (await provider.quotes(stay)).map((q) => ({ offer: offers.push(q), ...details(q) }));
     }
     if (name === "book" && "offer" in args && typeof args.offer === "number") {
@@ -124,15 +130,26 @@ Previous conversation data (may be stale, use bookings for current status): ${JS
   }
 
   for (let round = 0; round <= 5; round++) {
-    const result = await ai.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+    const model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+    const started = Date.now();
+    debug?.("model.start", { model, round, toolsEnabled: round < 5 });
+    const result = await ai.run(model, {
       messages: [...prompt],
       ...(round < 5 ? { tools } : {}),
       max_tokens: 600,
     });
+    debug?.("model.result", {
+      round, durationMs: Date.now() - started,
+      response: typeof result === "string" ? result : "response" in result ? result.response : undefined,
+      calls: typeof result === "object" && "tool_calls" in result ? result.tool_calls?.length ?? 0 : 0,
+    });
     if (ctx && typeof result === "object" && "tool_calls" in result && result.tool_calls?.length) {
       if (round === 5) break;
       for (const call of result.tool_calls) {
+        const start = Date.now();
+        debug?.("tool.call", { round, name: call.name, arguments: call.arguments });
         const output = await execute(call.name ?? "", call.arguments, ctx);
+        debug?.("tool.result", { round, name: call.name, durationMs: Date.now() - start, output });
         prompt.push({ role: "tool", content: JSON.stringify({ ...call, output }) });
       }
       continue;
@@ -140,8 +157,9 @@ Previous conversation data (may be stale, use bookings for current status): ${JS
     const content = typeof result === "string" ? result.trim()
       : "response" in result ? result.response?.trim() : undefined;
     if (!content) throw Error("Empty model response");
+    const reply = offers.length ? [content, offers.map(terms).join("\n")].join("\n\n") : content;
     return {
-      messages: [...messages, { role: "assistant", content }],
+      messages: [...messages, { role: "assistant", content: reply }],
       offers: offers.length ? offers : state.offers,
       confirmed,
     };

@@ -12,23 +12,25 @@ export interface Provider {
   create(quote: Quote): Promise<Reservation>;
   list(): Promise<Reservation[]>;
   cancel(id: string): Promise<Reservation | null>;
-  settle(id: string): Promise<void>;
+  settle(id: string): Promise<Reservation["status"] | undefined>;
 }
 
-export function validStay({ arrival, departure, party }: Stay) {
+export function stayError({ arrival, departure, party }: Stay) {
   const date = (s: string) =>
     typeof s === "string" &&
     /^\d{4}-\d\d-\d\d$/.test(s) &&
     Number.isFinite(Date.parse(s)) &&
     new Date(s).toISOString().startsWith(s);
-  return (
-    date(arrival) &&
-    date(departure) &&
-    arrival >= new Date().toISOString().slice(0, 10) &&
-    departure > arrival &&
-    Number.isSafeInteger(party) &&
-    party > 0
-  );
+  if (!date(arrival)) return "arrival must be a valid YYYY-MM-DD date";
+  if (!date(departure)) return "departure must be a valid YYYY-MM-DD date";
+  const today = new Date().toISOString().slice(0, 10);
+  if (arrival < today) return `arrival must be on or after ${today} UTC`;
+  if (departure <= arrival) return "departure must be after arrival";
+  if (!Number.isSafeInteger(party) || party <= 0) return "party must be a positive integer";
+}
+
+export function validStay(stay: Stay) {
+  return !stayError(stay);
 }
 
 // Checkout is exclusive. Repeat the inventory predicate inside the atomic write.
@@ -111,14 +113,15 @@ export function provider(db: D1Database, owner: Owner): Provider {
     },
     async settle(id) {
       const q = await find(id);
-      if (!q || q.chat !== chat || q.status !== "processing") return;
-      await db
+      if (!q || q.chat !== chat) return;
+      if (q.status !== "processing") return q.status;
+      const result = await db
         .prepare(
           `UPDATE reservations SET status=CASE WHEN EXISTS (
         SELECT 1 FROM units u WHERE u.business=?1 AND u.unit=?4 AND u.capacity>=?5
         AND ?2>=date('now') AND u.currency=?6 AND u.nightly*(julianday(?3)-julianday(?2))=?7
         AND ${available}) THEN 'confirmed' ELSE 'superseded' END
-        WHERE business=?1 AND guest=?8 AND chat=?9 AND id=?10 AND status='processing'`,
+        WHERE business=?1 AND guest=?8 AND chat=?9 AND id=?10 AND status='processing' RETURNING status`,
         )
         .bind(
           business,
@@ -132,7 +135,8 @@ export function provider(db: D1Database, owner: Owner): Provider {
           chat,
           id,
         )
-        .run();
+        .first<Pick<Reservation, "status">>();
+      return result?.status;
     },
   };
 }

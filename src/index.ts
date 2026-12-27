@@ -1,3 +1,4 @@
+import { logger, failure } from "./debug.ts";
 import { Agent, getAgentByName } from "agents";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { terms, turn, type State } from "./booking-agent.ts";
@@ -8,6 +9,9 @@ type Env = { AI: Ai; DB: D1Database };
 type Attempt = Owner & { id: string; approval: string | null };
 
 declare global {
+  interface ImportMeta {
+    readonly env: { readonly DEV: boolean };
+  }
   namespace Cloudflare {
     interface GlobalProps {
       mainModule: typeof import("./index.ts");
@@ -19,8 +23,11 @@ declare global {
 export class Reserve extends WorkflowEntrypoint<Env, Attempt> {
   async run({ payload }: WorkflowEvent<Attempt>, step: WorkflowStep) {
     const { id, approval } = payload;
+    const debug = import.meta.env.DEV ? logger({ chat: payload.chat, reservation: id }) : undefined;
+    debug?.("workflow.start", { needsApproval: Boolean(approval) });
     if (approval) {
       await step.waitForEvent("Manager approval", { type: "approve", timeout: "30 days" });
+      debug?.("workflow.approved");
       await step.do("Accept exact offer", async () => {
         await this.env.DB.prepare(
           `UPDATE reservations SET status='processing'
@@ -30,7 +37,15 @@ export class Reserve extends WorkflowEntrypoint<Env, Attempt> {
           .run();
       });
     }
-    await step.do("Secure unit", () => provider(this.env.DB, payload).settle(id));
+    await step.do("Secure unit", async () => {
+      try {
+        const status = await provider(this.env.DB, payload).settle(id);
+        debug?.("workflow.settled", { status });
+      } catch (error) {
+        debug?.("workflow.error", failure(error));
+        throw error;
+      }
+    });
   }
 }
 
@@ -44,17 +59,24 @@ export class Conversation extends Agent<Env, State> {
 
   async respond(owner: Owner, message: string): Promise<string> {
     if (this.busy) throw Error("Reply in progress");
+    const debug = import.meta.env.DEV ? logger({ chat: owner.chat, turn: crypto.randomUUID() }) : undefined;
     this.busy = true;
     try {
       const state = await turn(this.env.AI, this.state, message, {
+        debug,
         chat: owner.chat,
         provider: provider(this.env.DB, owner),
         start: async ({ id, approval }) => {
+          debug?.("workflow.submit", { reservation: id });
           await this.ctx.exports.Reserve.createBatch([{ id, params: { ...owner, id, approval } }]);
         },
       });
       this.setState(state);
+      debug?.("turn.complete");
       return state.messages.at(-1)!.content;
+    } catch (error) {
+      debug?.("turn.error", failure(error));
+      throw error;
     } finally {
       this.busy = false;
     }
@@ -92,6 +114,6 @@ export default {
     return routeChat(request, env.DB, async (owner, message) => {
       const agent = await getAgentByName(ctx.exports.Conversation, `demo:chat:${owner.chat}`);
       return message ? agent.respond(owner, message) : agent.history();
-    });
+    }, import.meta.env.DEV ? logger({ method: request.method }) : undefined);
   },
 } satisfies ExportedHandler<Env>;

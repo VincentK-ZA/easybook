@@ -44,6 +44,19 @@ for local development. For a hosted demo, set `EASYBOOK_D1_ID` to the real
 database ID when building and deploying, and apply the migrations to that
 ID with `pnpm exec cf d1 migrations apply "$EASYBOOK_D1_ID"` before use.
 
+## Debug a conversation
+
+Run `pnpm dev` and watch the terminal while chatting. To keep a local copy,
+run `pnpm dev 2>&1 | tee easybook.log`. Logs include chat text and booking
+details, so keep them private.
+
+Find the guest message in `turn.start` and search for its `turn` ID. Each
+`model.result` shows how many calls the model requested. Compare
+`tool.call` arguments with `tool.result` to see validation errors or provider
+results. A reply with zero calls in every round never queried the provider.
+Follow the reservation ID from `workflow.submit` through `workflow.settled`
+and compare it with `reservations.id` in D1. Debug logs are development only.
+
 ## Before contributing
 
 Run `git config --local core.hooksPath .githooks` once per clone to enable

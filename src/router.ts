@@ -1,9 +1,11 @@
+import { failure, type Debug } from "./debug.ts";
 import type { Owner } from "./provider.ts";
 
 export async function routeChat(
   request: Request,
   db: D1Database,
   respond: (owner: Owner, message?: string) => Promise<unknown>,
+  debug?: Debug,
 ) {
   if (new URL(request.url).pathname !== "/chat") return new Response(null, { status: 404 });
   const send = request.method === "POST";
@@ -55,7 +57,8 @@ export async function routeChat(
         .run();
     headers.set("X-Chat", id);
     return new Response(String(await respond({ business, guest, chat: id }, message)), { headers });
-  } catch {
+  } catch (error) {
+    debug?.("chat.error", { chat, ...failure(error) });
     return new Response("EasyBook couldn't reply. Please try again.", { status: 502, headers });
   }
 }

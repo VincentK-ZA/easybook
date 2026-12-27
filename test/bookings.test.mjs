@@ -1,3 +1,4 @@
+import { logger } from "../src/debug.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { database } from "./database.mjs";
@@ -120,4 +121,41 @@ test("a model cannot create a quote and accept it in the same turn", async () =>
     });
   await turn(ai, { messages: [] }, "Check availability", { provider: p, chat: "1", start: assert.fail });
   assert.deepEqual(await p.list(), []);
+});
+
+test("quote details remain visible even when the model omits names and prices", async () => {
+  const { p } = setup();
+  const ai = model({ tool_calls: [call("quote", stay)] }, { response: "Which would you prefer?" });
+  const state = await turn(ai, { messages: [] }, "Two nights", {
+    provider: p, chat: "1", start: assert.fail,
+  });
+  const reply = state.messages.at(-1).content;
+  assert.match(reply, /Studio · 2099-01-01 to 2099-01-03 · 2 guest\(s\) · ZAR 1900\.00 total/);
+  assert.match(reply, /Cottage .*ZAR 3200\.00 total/);
+  assert.match(reply, /Lodge .*ZAR 5800\.00 total/);
+});
+
+test("debug events distinguish invalid model arguments from provider results", async () => {
+  const { p } = setup();
+  const events = [];
+  const debug = logger({ turn: "example" }, (line) => events.push(JSON.parse(line)));
+  const ai = model(
+    { tool_calls: [call("quote", { ...stay, party: "2" })] },
+    { tool_calls: [call("quote", stay)] },
+    { response: "Here are the options." },
+  );
+  const state = await turn(ai, { messages: [] }, "Two guests", { provider: p, chat: "1", debug });
+  const calls = events.filter((e) => e.event === "tool.call");
+  const results = events.filter((e) => e.event === "tool.result");
+  assert.equal(calls[0].arguments.party, "2");
+  assert.equal(results[0].output.error, "party must be a positive integer");
+  assert.equal(results[1].round, 1);
+  assert.equal(results[1].output[0].unit, "Studio");
+  assert.ok(events.every((e) => e.turn === "example"));
+  assert.doesNotMatch(JSON.stringify(state), /tool.call|positive integer/);
+});
+
+test("debug logs mask approval links and session fields", () => {
+  const debug = logger({}, (line) => assert.doesNotMatch(line, /secret/));
+  debug("example", { session: "secret", output: [{ review: "/review/secret" }], response: "See /review/secret" });
 });
