@@ -12,9 +12,6 @@ Keep the browser demo accessible to reviewers without a guest account.
   current demo and human onboarding. Record design decisions and plans here.
 - Run relevant checks before committing. Use `pnpm test` for offline tests,
   `pnpm typecheck` for types and `pnpm build` for the Worker and static assets.
-- Commit each meaningful iteration locally. Stage only related changes and
-  leave unrelated work untouched. Push only on request. The pre-commit hook
-  runs `pnpm prompts` and blocks commits if export fails or finds no messages.
 
 ## Architecture and direction
 
