@@ -15,12 +15,14 @@
           <path d="M9 19 20 9l11 10v10H18l-6 4v-4H9Z M18 29V19h5v10" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/>
         </svg>
         <h1>EasyBook</h1>
+        <select aria-label="Chats"><option value="">New chat</option></select>
+        <button id="reset">Reset guest</button>
         <button id="new-chat">New chat</button>
       </header>
       <section role="log" aria-label="Guest chat">
-        <p>Hi! I can help you plan a stay or write to a host. What would you like to ask?</p>
+        <p>Hi! I can help you check availability, quote a stay or manage a demo booking. What would you like to ask?</p>
         <div id="suggestions">
-          <button>What should I ask before booking?</button>
+          <button>My bookings</button>
           <button>Help me request a late check-in</button>
         </div>
       </section>
@@ -33,7 +35,7 @@
             </svg>
           </button>
         </form>
-        Refresh to start fresh. No live availability or reservations.
+        Simulated stays · No real reservations or charges.
       </footer>
     </main>
   </body>

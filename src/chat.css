@@ -67,3 +67,6 @@ form button:disabled { opacity: .5; cursor: wait; }
   main { height: 100dvh; border-radius: 0; }
   section, header, footer { padding: 14px; }
 }
+header { flex-wrap: wrap; }
+select { max-width: 140px; }
+#reset, select { font: inherit; font-size: 14px; color: inherit; background: white; border: 0; }

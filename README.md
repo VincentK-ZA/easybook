@@ -4,21 +4,29 @@ EasyBook is a conversational booking assistant for guesthouses, small hotels
 and holiday rentals. The goal is to let guests check availability, get a quote
 and manage a stay by chat or email.
 
-**Today you can try browser chat without a guest account.** The assistant
-uses the last ten exchanges for follow-ups. Select **New chat** or refresh
-to start fresh. This leaves the previous chat in server storage. Email, availability
-checks and reservations are still planned.
+**Try the browser demo without a guest account.** Ask “What’s available for
+two guests from 10 to 12 June next year?” Reply with the exact command shown
+under a quote, then send **My bookings** to see the result. To cancel, ask
+to cancel the confirmed reference and follow the confirmation prompt.
+
+For six to eight guests, open the demo back-office link and approve the
+quote first. Anyone with that link can approve that one offer. All prices
+are in ZAR and reservations are simulated. Dates use UTC.
+
+Refresh restores your chats in this tab. **New chat** keeps your guest
+identity. **Reset guest** or closing the tab loses access to previous
+bookings without cancelling them.
 
 ## Start with your coding agent
 
 Open this repository in your coding agent and paste this prompt.
 
 > Read [AGENTS.md](AGENTS.md), check that Node 24 and pnpm are installed,
-> then install dependencies and run the offline tests. Help me sign in to
+> then install dependencies, apply the local D1 migration below and run the offline tests. Help me sign in to
 > Cloudflare if needed. Start the local demo and give me the URL.
 
 Running the demo requires a Cloudflare account with Workers AI access.
-Each chat message uses that account’s Workers AI quota, even locally.
+Natural language requests use that account’s Workers AI quota, even locally.
 
 ## Start manually
 
@@ -27,11 +35,14 @@ With Node 24 and pnpm installed, run these commands from the repository root.
 ```sh
 pnpm install
 pnpm exec cf auth login  # skip if already signed in
+pnpm exec cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local
 pnpm dev
 ```
 
-Open the local URL and select **Help me request a late check-in**.
-Then ask “Can you make it shorter?” to revise the suggested message.
+Open the local URL and try the example above. The placeholder D1 ID is
+for local development. For a hosted demo, set `EASYBOOK_D1_ID` to the real
+database ID when building and deploying, and apply the migrations to that
+ID with `pnpm exec cf d1 migrations apply "$EASYBOOK_D1_ID"` before use.
 
 ## Before contributing
 

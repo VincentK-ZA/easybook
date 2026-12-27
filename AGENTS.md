@@ -18,10 +18,12 @@ Keep the browser demo accessible to reviewers without a guest account.
 
 ## Architecture and direction
 
-Today, `POST /chat` uses one SQLite-backed Agent per demo chat. The browser
-keeps the opaque X-Chat bearer token in memory. Refresh and New chat drop
-it. Llama receives up to ten previous exchanges. The session restoration
-and guest ownership design below is planned before adding booking tools.
+Browser chat now uses a D1 guest directory, one SQLite-backed Agent per
+chat and the D1 demo provider. The Agent keeps recent messages and pending
+offers. Llama requests quotes, lookup and cancellation previews. Only exact
+guest commands can accept an offer or confirm cancellation. The Reserve
+Workflow waits for group approval and rechecks inventory atomically. Guests
+request results with **My bookings**. Email and reminders remain planned.
 
 ### Target architecture
 
