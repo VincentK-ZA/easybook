@@ -23,6 +23,26 @@ keeps the opaque X-Chat bearer token in memory. Refresh and New chat drop
 it. Llama receives up to ten previous exchanges. The session restoration
 and guest ownership design below is planned before adding booking tools.
 
+### Target architecture
+
+```mermaid
+flowchart TD
+    Browser["Browser chat"] <--> Chat["Chat adapter"]
+    Email["Email"] <--> Mail["Email adapter"]
+    subgraph Worker["Stateless Worker"]
+        Chat <--> Router["Conversation router"]
+        Mail <--> Router
+    end
+    Router <-->|Check ownership and list chats| Directory[("D1 · Guests and conversations")]
+    Router <-->|Route by business and chat ID| Agent["One Agent per conversation"]
+    Agent <--> AI["Workers AI · Llama"]
+    Agent <-->|Quote, look up or cancel| Provider["Booking provider"]
+    Agent <-->|Submit booking and receive result| Workflow["Cloudflare Workflows"]
+    Manager["Demo back office"] -->|Approve groups of 6 or more| Workflow
+    Workflow -->|Book or verify stay before reminder| Provider
+    Provider <--> Records[("D1 · Units and reservations")]
+```
+
 - Serve the UI with Workers Static Assets. Keep the browser (`fetch`) and
   Cloudflare Email Service (`email`) adapters and shared TypeScript router
   stateless in one Worker. Adapters normalize messages and deliver replies
@@ -53,6 +73,19 @@ and guest ownership design below is planned before adding booking tools.
   before disclosing or changing reservations.
 
 ## Reservation lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending_approval : Guest accepts quote for 6 or more
+    [*] --> processing : Guest accepts quote for 1 to 5
+    pending_approval --> processing : Manager approves exact quote
+    processing --> superseded : Price changes or unit unavailable
+    processing --> confirmed : Provider rechecks terms and secures unit
+    confirmed --> cancelled : Guest confirms and provider cancels
+```
+
+A revised offer starts a new attempt after guest acceptance. Retrying the
+same offer keeps the original reservation ID.
 
 1. Verify access by business and guest across chats. Keep the originating
    conversation ID fixed. The guest, conversation and unit must belong to
