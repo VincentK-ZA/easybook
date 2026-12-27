@@ -1,0 +1,7 @@
+{
+  "name": "easybook",
+  "private": true,
+  "scripts": {
+    "prompts": "node scripts/export-prompts.mjs"
+  }
+}

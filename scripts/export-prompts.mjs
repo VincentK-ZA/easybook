@@ -1,0 +1,102 @@
+import { createReadStream } from 'node:fs'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const home = process.env.CODEX_HOME || join(homedir(), '.codex')
+const output = join(root, '.prompts')
+
+function inProject(cwd) {
+  if (!cwd || !isAbsolute(cwd)) return false
+  const path = relative(root, cwd)
+  return !isAbsolute(path) && path.split(sep)[0] !== '..'
+}
+
+function userText(message) {
+  const text = message.content
+    .filter(part => part.type === 'input_text')
+    .map(part => part.text).join('\n')
+  if (/^\s*<(environment_context|turn_aborted|permissions instructions|subagent_notification)>/i.test(text)
+      || text.startsWith('# AGENTS.md instructions for ')) return ''
+  const reply = text.match(/^<send_user_message_question_reply>\s*([\s\S]+?)\s*<\/send_user_message_question_reply>$/)
+  if (!reply) return text
+  return JSON.parse(reply[1]).map(({ question, answer }) => [question, answer].join('\n\n')).join('\n\n')
+}
+
+async function exportSession(file) {
+  const input = createReadStream(file)
+  const lines = createInterface({ input, crlfDelay: Infinity })
+  const entries = []
+  let messages = 0
+  let calls = 0
+  function flushCalls() {
+    if (calls) entries.push(`*${calls} tool call${calls === 1 ? '' : 's'}*`)
+    calls = 0
+  }
+  let id
+  try {
+    for await (const line of lines) {
+      if (!line.trim()) continue
+      const { type, payload, timestamp } = JSON.parse(line)
+      if (!id) {
+        // Stop at the header for unrelated sessions.
+        if (type !== 'session_meta' || !inProject(payload.cwd)) return 0
+        id = payload.id ?? payload.session_id
+        if (!id || !/^[\w-]+$/.test(id)) throw Error('Invalid session ID')
+        continue
+      }
+      if (type !== 'response_item') continue
+      if (payload.type.endsWith('_call')) {
+        calls++
+        continue
+      }
+      if (payload.type !== 'message') continue
+      let text
+      if (payload.role === 'user') {
+        text = userText(payload)
+      } else if (payload.role === 'assistant' &&
+          [undefined, null, 'commentary', 'final_answer'].includes(payload.phase)) {
+        text = payload.content.filter(part => part.type === 'output_text')
+          .map(part => part.text).join('\n')
+      } else continue
+      if (!text.trim()) continue
+      flushCalls()
+      const role = payload.role === 'user' ? 'User' : 'Assistant'
+      // Keep embedded Markdown and HTML literal in the transcript.
+      const body = text.split('\n').map(line => line.trim() ? '    ' + line.trimEnd() : '').join('\n')
+      entries.push(`## ${role} · ${timestamp}\n\n${body.trimEnd()}`)
+      messages++
+    }
+    flushCalls()
+  } finally {
+    input.destroy()
+  }
+  if (messages) {
+    await mkdir(output, { recursive: true })
+    await writeFile(join(output, id + '.md'), '# EasyBook conversation\n\n' + entries.join('\n\n') + '\n')
+  }
+  return messages
+}
+
+let count = 0
+for (const directory of ['sessions', 'archived_sessions']) {
+  const folder = join(home, directory)
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue
+    try {
+      count += await exportSession(join(entry.parentPath, entry.name))
+    } catch (error) {
+      console.error('Failed to export', entry.name, error.code ?? error.name)
+      process.exitCode = 1
+    }
+  }
+}
+console.log('Exported %d messages to .prompts/. Review before committing.', count)
+if (!count) process.exitCode = 1

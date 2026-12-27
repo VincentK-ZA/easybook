@@ -33,5 +33,5 @@ for reviewers to try from a browser without an account.
 - Prefer strict TypeScript and pnpm. Keep setup and demo instructions current.
 - Prefer the installed `cf` CLI and `cloudflare.config.ts`. Consult the Cloudflare
   and cf-cli skills first. Add relevant Cloudflare marketplace skills as needed.
-- Append user prompts and clarifications verbatim to `PROMPTS.md` in chronological
-  order. Redact sensitive content. Keep secrets and real guest data out of Git.
+- Run `pnpm prompts` (Node 22.14+ or 24+) to refresh the application prompt log
+  before committing.
