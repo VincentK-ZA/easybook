@@ -44,6 +44,13 @@ for local development. For a hosted demo, set `EASYBOOK_D1_ID` to the real
 database ID when building and deploying, and apply the migrations to that
 ID with `pnpm exec cf d1 migrations apply "$EASYBOOK_D1_ID"` before use.
 
+## Test the agent
+
+Run `pnpm test` for offline unit tests and `pnpm test:think` to build and run
+the Worker in Miniflare. The integration test streams simulated model
+responses through Cloudflare Think, queries an isolated D1 database and
+checks the conversation after refresh. It uses no Workers AI quota.
+
 ## Debug a conversation
 
 Run `pnpm dev` and watch the terminal while chatting. To keep a local copy,

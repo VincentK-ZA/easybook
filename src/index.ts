@@ -1,7 +1,9 @@
 import { logger, failure } from "./debug.ts";
 import { Agent, getAgentByName } from "agents";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
-import { terms, turn, type State } from "./booking-agent.ts";
+import { ThinkHarness } from "agents/harness/think";
+import { createAI } from "agents/models/ai-sdk";
+import { begin, bookingTools, history, instructions, terms, type State } from "./booking-agent.ts";
 import { provider, type Owner, type Reservation } from "./provider.ts";
 import { routeChat } from "./router.ts";
 
@@ -50,32 +52,79 @@ export class Reserve extends WorkflowEntrypoint<Env, Attempt> {
 }
 
 export class Conversation extends Agent<Env, State> {
-  initialState: State = { messages: [] };
+  initialState: State = {};
   private busy = false;
+  private debug = import.meta.env.DEV ? logger({}) : undefined;
+  private harness = new ThinkHarness({
+    model: createAI({ binding: this.env.AI })("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+    system: () => instructions(this.state),
+    maxSteps: 6,
+    tools: () => {
+      const owner = this.state.owner!;
+      return bookingTools({
+        provider: provider(this.env.DB, owner),
+        read: () => this.state,
+        save: (state) => this.setState(state),
+        start: async ({ id, approval }) => {
+          this.debug?.("workflow.submit", { reservation: id });
+          await this.ctx.exports.Reserve.createBatch([{ id, params: { ...owner, id, approval } }]);
+        },
+      });
+    },
+    hooks: {
+      beforeTurn: async ({ step, operationId, modelMessages }) => {
+        this.debug?.("model.start", { turn: operationId, round: step });
+        const legacy = this.state.messages ?? [];
+        return {
+          maxOutputTokens: 600,
+          ...(legacy.length ? { messages: [...legacy, ...await modelMessages()] } : {}),
+        };
+      },
+      onStepFinish: ({ step, operationId, message, finishReason }) => {
+        this.debug?.("model.result", {
+          turn: operationId, round: step, finishReason,
+          calls: message.parts.filter((p) => p.type.startsWith("tool-") || p.type === "dynamic-tool").length,
+          response: message.parts.filter((p) => p.type === "text").map((p) => p.text).join(""),
+        });
+      },
+      beforeToolCall: ({ toolName, input, operationId, toolCallId }) => {
+        this.debug?.("tool.call", { turn: operationId, toolCallId, name: toolName, arguments: input });
+      },
+      afterToolCall: (call) => {
+        this.debug?.("tool.result", {
+          turn: call.operationId, toolCallId: call.toolCallId, name: call.toolName,
+          output: call.ok ? call.output : { error: call.errorText },
+        });
+      },
+    },
+  });
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.lifecycle.use(this.harness);
+  }
 
   async history() {
-    return this.state.messages;
+    return [...(this.state.messages ?? []), ...history(await this.harness.session().messages())];
   }
 
   async respond(owner: Owner, message: string): Promise<string> {
     if (this.busy) throw Error("Reply in progress");
-    const debug = import.meta.env.DEV ? logger({ chat: owner.chat, turn: crypto.randomUUID() }) : undefined;
     this.busy = true;
+    const turn = crypto.randomUUID();
+    this.debug = import.meta.env.DEV ? logger({ chat: owner.chat, turn }) : undefined;
     try {
-      const state = await turn(this.env.AI, this.state, message, {
-        debug,
-        chat: owner.chat,
-        provider: provider(this.env.DB, owner),
-        start: async ({ id, approval }) => {
-          debug?.("workflow.submit", { reservation: id });
-          await this.ctx.exports.Reserve.createBatch([{ id, params: { ...owner, id, approval } }]);
-        },
-      });
-      this.setState(state);
-      debug?.("turn.complete");
-      return state.messages.at(-1)!.content;
+      if ((await this.harness.pending()).length) throw Error("Reply in progress");
+      this.setState(begin(this.state, owner));
+      this.debug?.("turn.start", { message });
+      const result = await this.harness.prompt(message, { operationId: turn });
+      const reply = history(result.messages).at(-1);
+      if (result.status !== "done" || reply?.role !== "assistant")
+        throw Error(result.status === "done" ? "Empty reply" : result.reason);
+      this.debug?.("turn.complete");
+      return reply.content;
     } catch (error) {
-      debug?.("turn.error", failure(error));
+      this.debug?.("turn.error", failure(error));
       throw error;
     } finally {
       this.busy = false;

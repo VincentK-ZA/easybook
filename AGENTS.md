@@ -16,8 +16,10 @@ Keep the browser demo accessible to reviewers without a guest account.
 ## Architecture and direction
 
 Browser chat now uses a D1 guest directory, one SQLite-backed Agent per
-chat and the D1 demo provider. The Agent keeps recent messages and pending
-offers. Llama can call multiple tools and writes guest-facing replies.
+chat and the D1 demo provider. Each Conversation installs Cloudflare ThinkHarness
+to persist the transcript and run server-side tools. Agent state keeps the
+owner, prior offers and reviewed stays separate from the current turn.
+Llama can call multiple tools and writes guest-facing replies.
 The system prompt directs it to obtain explicit natural-language confirmation
 before booking an earlier quote or cancelling a previously retrieved stay.
 The Reserve Workflow waits for group approval and rechecks inventory atomically.

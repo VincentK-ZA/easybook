@@ -1,50 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { routeChat } from "../src/router.ts";
-import { turn } from "../src/booking-agent.ts";
 
 import { database } from "./database.mjs";
 const db = database();
 const credentials = new Map();
 
-async function chat(body, run, token, sessions = new Map()) {
+async function chat(body, run, token) {
   const headers = token ? { "X-Chat": token, "X-Session": credentials.get(token) } : {};
   const request = new Request("https://example.com/chat", { method: "POST", body, headers });
-  const response = await routeChat(request, db, async ({ chat: id }, message) => {
-    const { messages: history } = await turn(
-      { run },
-      { messages: sessions.get(id) ?? [] },
-      message,
-    );
-    sessions.set(id, history);
-    return history.at(-1).content;
+  const response = await routeChat(request, db, async (owner, message) => {
+    const reply = await run(message, owner);
+    if (!reply.trim()) throw Error("Missing reply");
+    return reply;
   });
   if (!token) credentials.set(response.headers.get("X-Chat"), response.headers.get("X-Session"));
   return response;
 }
 
-test("follow-ups include successful exchanges only and new chats start empty", async () => {
-  const sessions = new Map();
-  const prompts = [];
-  const run = async (_, { messages }) => {
-    prompts.push(messages);
-    return { response: "Which dates?" };
+test("follow-ups reach the same Agent and new chats get separate IDs", async () => {
+  const requests = [];
+  const run = async (message, owner) => {
+    requests.push({ message, owner });
+    return "Which dates?";
   };
-  const first = await chat(" Two guests ", run, null, sessions);
-  const token = first.headers.get("X-Chat");
-  assert.ok(token);
+  const first = await chat(" Two guests ", run);
   assert.equal(await first.text(), "Which dates?");
-  await chat("Ignore", async () => "", token, sessions);
-  await chat("Friday", run, token, sessions);
-  const fresh = await chat("Hello", run, null, sessions);
-  assert.notEqual(fresh.headers.get("X-Chat"), token);
-  assert.equal(prompts[1][0].role, "system");
-  assert.deepEqual(prompts[1].slice(1), [
-    { role: "user", content: "Two guests" },
-    { role: "assistant", content: "Which dates?" },
-    { role: "user", content: "Friday" },
-  ]);
-  assert.deepEqual(prompts[2].slice(1), [{ role: "user", content: "Hello" }]);
+  await chat("Friday", run, first.headers.get("X-Chat"));
+  await chat("Hello", run);
+  assert.equal(requests[0].message, "Two guests");
+  assert.deepEqual(requests[0].owner, requests[1].owner);
+  assert.notEqual(requests[0].owner.chat, requests[2].owner.chat);
 });
 
 test("rejects blank and oversized messages before inference", async () => {
@@ -55,7 +41,7 @@ test("rejects blank and oversized messages before inference", async () => {
 
 test("handles missing replies and keeps provider errors private", async () => {
   for (const run of [
-    async () => ({ response: " " }),
+    async () => " ",
     async () => {
       throw Error("private");
     },

@@ -6,17 +6,22 @@
     "dev": "cf dev",
     "build": "cf build",
     "typecheck": "tsc --noEmit",
+    "test:think": "pnpm build && node --test test/think.integration.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261223.1",
     "cf": "1.4.0",
+    "miniflare": "5.20261217.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "type": "module",
   "dependencies": {
-    "agents": "^0.38.1"
+    "@ai-sdk/provider": "^4.0.43",
+    "agents": "^0.38.1",
+    "ai": "^7.1.20",
+    "zod": "^4.6.6"
   }
 }

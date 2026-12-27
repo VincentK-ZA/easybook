@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { database } from "./database.mjs";
 import { provider } from "../src/provider.ts";
-import { turn } from "../src/booking-agent.ts";
+import { begin, bookingTools, history } from "../src/booking-agent.ts";
 
 const stay = { arrival: "2099-01-01", departure: "2099-01-03", party: 2 };
 function setup() {
@@ -59,103 +59,65 @@ test("pending groups do not hold inventory and approval cannot override repricin
   }
 });
 
-function model(...responses) {
+test("debug logs mask approval links and session fields", () => {
+  const debug = logger({}, (line) => assert.doesNotMatch(line, /secret/));
+  debug("example", { session: "secret", output: [{ review: "/review/secret" }], response: "See /review/secret" });
+});
+
+function session(p) {
+  const owner = { business: "demo", guest: "a", chat: "1" };
+  let state = {};
+  const tools = bookingTools({
+    provider: p, read: () => state, save: (next) => { state = next; },
+    start: (r) => p.settle(r.id),
+  });
   return {
-    async run(_, { messages, tools }) {
-      assert.deepEqual(tools.map((t) => t.function.name), ["quote", "bookings", "book", "cancel"]);
-      const next = responses.shift();
-      assert.ok(next);
-      return typeof next === "function" ? next(messages) : next;
+    next() { state = begin(state, owner); },
+    async call(name, input) {
+      const tool = tools[name];
+      return tool.execute(tool.inputSchema.parse(input));
     },
   };
 }
 
-const call = (name, args = {}) => ({ name, arguments: args });
-const output = (messages) => JSON.parse(messages.at(-1).content).output;
-
-test("natural follow-ups book and cancel a previously reviewed stay", async () => {
+test("only a prior offer or reviewed stay can be booked or cancelled", async () => {
   const { p } = setup();
-  const ctx = { provider: p, chat: "1", start: (row) => p.settle(row.id) };
-  const ask = (state, text, ...responses) => turn(model(...responses), state, text, ctx);
-  const hello = await ask({ messages: [] }, "Hi", { response: "Hello!" });
-  const quote = await ask(hello, "Compare stays and check my trips",
-    { tool_calls: [call("bookings"), call("quote", JSON.stringify(stay)),
-      call("quote", { ...stay, departure: "2099-01-04" })] },
-    (messages) => {
-      assert.deepEqual(JSON.parse(messages.at(-3).content).output, []);
-      assert.equal(output(messages)[0].departure, "2099-01-04");
-      return { response: "Would you like the three-night Studio stay?" };
-    });
+  const s = session(p);
+  s.next();
+  const quote = await s.call("quote", { ...stay, party: "2" });
+  assert.equal(quote.options.length, 3);
+  assert.deepEqual(await s.call("quote", stay), quote);
+  assert.ok((await s.call("book", { offer: "1" })).error);
   assert.deepEqual(await p.list(), []);
-  const offer = quote.offers.findIndex((q) => q.unit === "Studio" && q.departure === "2099-01-04") + 1;
-  const booked = await ask(quote, "Yes, let's do that",
-    { tool_calls: [call("book", { offer })] },
-    (messages) => {
-      assert.equal(output(messages).status, "processing");
-      return { tool_calls: [call("bookings")] };
-    },
-    (messages) => {
-      assert.equal(output(messages)[0].status, "confirmed");
-      return { response: "Your Studio is confirmed." };
-    });
-  assert.equal((await p.list())[0].departure, "2099-01-04");
-  const preview = await ask(booked, "I need to cancel",
-    { tool_calls: [call("bookings")] }, { response: "Cancel your Studio stay?" });
-  assert.equal((await p.list())[0].status, "confirmed");
-  const cancelled = await ask(preview, "Yes, cancel that one",
-    { tool_calls: [call("cancel", { booking: 1 })] },
-    (messages) => {
-      assert.equal(output(messages).status, "cancelled");
-      return { response: "I've cancelled your stay." };
-    });
-  assert.equal(cancelled.messages.at(-1).content, "I've cancelled your stay.");
-  assert.equal((await p.list())[0].status, "cancelled");
+  s.next();
+  await s.call("book", { offer: "1" });
+  const [row] = await s.call("bookings", {});
+  assert.equal(row.status, "confirmed");
+  assert.ok((await s.call("cancel", { booking: "1" })).error);
+  s.next();
+  assert.equal((await s.call("cancel", { booking: "1" })).status, "cancelled");
 });
 
-test("a model cannot create a quote and accept it in the same turn", async () => {
+test("tool schemas reject malformed counts and support multiple distinct quotes", async () => {
   const { p } = setup();
-  const ai = model({ tool_calls: [call("quote", stay), call("book", { offer: 1 })] },
-    (messages) => {
-      assert.ok(output(messages).error);
-      return { response: "Would you like to proceed?" };
-    });
-  await turn(ai, { messages: [] }, "Check availability", { provider: p, chat: "1", start: assert.fail });
-  assert.deepEqual(await p.list(), []);
+  const s = session(p);
+  s.next();
+  for (const party of ["2.5", true, "0", "2e1", "9007199254740992"])
+    await assert.rejects(s.call("quote", { ...stay, party }));
+  await s.call("quote", stay);
+  const other = await s.call("quote", { ...stay, departure: "2099-01-04" });
+  s.next();
+  const booked = await s.call("book", { offer: other.options[0].offer });
+  assert.equal(booked.departure, "2099-01-04");
 });
 
-test("quote details remain visible even when the model omits names and prices", async () => {
-  const { p } = setup();
-  const ai = model({ tool_calls: [call("quote", stay)] }, { response: "Which would you prefer?" });
-  const state = await turn(ai, { messages: [] }, "Two nights", {
-    provider: p, chat: "1", start: assert.fail,
-  });
-  const reply = state.messages.at(-1).content;
-  assert.match(reply, /Studio · 2099-01-01 to 2099-01-03 · 2 guest\(s\) · ZAR 1900\.00 total/);
-  assert.match(reply, /Cottage .*ZAR 3200\.00 total/);
-  assert.match(reply, /Lodge .*ZAR 5800\.00 total/);
-});
-
-test("debug events distinguish invalid model arguments from provider results", async () => {
-  const { p } = setup();
-  const events = [];
-  const debug = logger({ turn: "example" }, (line) => events.push(JSON.parse(line)));
-  const ai = model(
-    { tool_calls: [call("quote", { ...stay, party: "2" })] },
-    { tool_calls: [call("quote", stay)] },
-    { response: "Here are the options." },
-  );
-  const state = await turn(ai, { messages: [] }, "Two guests", { provider: p, chat: "1", debug });
-  const calls = events.filter((e) => e.event === "tool.call");
-  const results = events.filter((e) => e.event === "tool.result");
-  assert.equal(calls[0].arguments.party, "2");
-  assert.equal(results[0].output.error, "party must be a positive integer");
-  assert.equal(results[1].round, 1);
-  assert.equal(results[1].output[0].unit, "Studio");
-  assert.ok(events.every((e) => e.turn === "example"));
-  assert.doesNotMatch(JSON.stringify(state), /tool.call|positive integer/);
-});
-
-test("debug logs mask approval links and session fields", () => {
-  const debug = logger({}, (line) => assert.doesNotMatch(line, /secret/));
-  debug("example", { session: "secret", output: [{ review: "/review/secret" }], response: "See /review/secret" });
+test("failed and empty quotes suppress invented availability in the browser", () => {
+  for (const output of [{ error: "invalid dates" }, { options: [] }]) {
+    const chat = history([{ role: "assistant", parts: [
+      { type: "tool-quote", state: "output-available", output },
+      { type: "text", text: "Luxury Room: R 9,500" },
+    ] }]);
+    assert.doesNotMatch(chat[0].content, /Luxury/);
+    assert.match(chat[0].content, /check|No units/);
+  }
 });
