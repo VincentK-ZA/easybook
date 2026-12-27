@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+pnpm prompts
+git add -- .prompts/*.md

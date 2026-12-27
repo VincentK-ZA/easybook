@@ -2,6 +2,18 @@
   "name": "easybook",
   "private": true,
   "scripts": {
-    "prompts": "node scripts/export-prompts.mjs"
-  }
+    "prompts": "node scripts/export-prompts.mjs",
+    "dev": "cf dev",
+    "build": "cf build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "cf": "1.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "type": "module"
 }

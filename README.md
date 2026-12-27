@@ -5,6 +5,33 @@ and holiday rentals. Guests will be able to check availability, get a quote,
 book a stay or manage a reservation by chat or email. The browser demo will
 use a simulated property so anyone can try it without an account.
 
+## Try the chat MVP
+
+Use Node 24, pnpm and a Cloudflare account with Workers AI access.
+
+```sh
+pnpm install
+pnpm exec cf auth login  # skip if already signed in
+pnpm dev
+```
+
+Open the local URL printed by Vite and select “Help me request a late check-in”.
+Guests need no login. Each POST to `/chat` sends one plain-text message to
+Llama 3.3 through the remote Workers AI binding, which uses account quota even
+in development. The transcript lives only on the page and clears on refresh.
+There are no sessions, availability checks or reservation actions yet.
+
+Run `pnpm test` for offline tests, `pnpm typecheck` for TypeScript and
+`pnpm build` to bundle the Worker and static assets.
+
+## Contributor setup
+
+Run `git config --local core.hooksPath .githooks` once per clone to enable
+the pre-commit hook. It runs `pnpm prompts` and stages the Markdown logs in
+`.prompts/` with each commit. The logs include user and assistant messages
+from local EasyBook Codex sessions. The hook stops the commit if export fails
+or no messages are found.
+
 ## Proposed technology choices
 
 Both channel adapters and the conversation router run as stateless code in

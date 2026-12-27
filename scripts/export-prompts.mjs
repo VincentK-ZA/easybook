@@ -121,5 +121,5 @@ for (const directory of ['sessions', 'archived_sessions']) {
     }
   }
 }
-console.log('Exported %d messages to .prompts/. Review before committing.', count)
+console.log('Exported %d messages to .prompts/.', count)
 if (!count) process.exitCode = 1

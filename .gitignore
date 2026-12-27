@@ -10,6 +10,7 @@ coverage/
 
 # Cloudflare local state
 .cf/
+.cloudflare/
 .wrangler/
 
 # Local configuration and credentials
