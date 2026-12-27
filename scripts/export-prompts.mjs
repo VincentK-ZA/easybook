@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs'
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -8,6 +8,25 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const home = process.env.CODEX_HOME || join(homedir(), '.codex')
 const output = join(root, '.prompts')
+
+async function readTitles() {
+  const index = await readFile(join(home, 'session_index.jsonl'), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return ''
+    throw error
+  })
+  const titles = new Map()
+  // Codex appends a new entry when a conversation is renamed.
+  for (const line of index.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const { id, thread_name } = JSON.parse(line)
+      if (typeof thread_name === 'string' && thread_name.trim()) titles.set(id, thread_name)
+    } catch {
+      console.warn('Skipping malformed Codex session index entry')
+    }
+  }
+  return titles
+}
 
 function inProject(cwd) {
   if (!cwd || !isAbsolute(cwd)) return false
@@ -44,6 +63,7 @@ async function exportSession(file) {
       if (!id) {
         // Stop at the header for unrelated sessions.
         if (type !== 'session_meta' || !inProject(payload.cwd)) return 0
+        if (payload.source?.subagent?.other === 'guardian') return 0
         id = payload.id ?? payload.session_id
         if (!id || !/^[\w-]+$/.test(id)) throw Error('Invalid session ID')
         continue
@@ -76,11 +96,14 @@ async function exportSession(file) {
   }
   if (messages) {
     await mkdir(output, { recursive: true })
-    await writeFile(join(output, id + '.md'), '# EasyBook conversation\n\n' + entries.join('\n\n') + '\n')
+    const title = titles.get(id)
+    const frontmatter = title ? `---\ntitle: ${JSON.stringify(title)}\n---\n\n` : ''
+    await writeFile(join(output, id + '.md'), frontmatter + '# EasyBook conversation\n\n' + entries.join('\n\n') + '\n')
   }
   return messages
 }
 
+const titles = await readTitles()
 let count = 0
 for (const directory of ['sessions', 'archived_sessions']) {
   const folder = join(home, directory)
