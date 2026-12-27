@@ -4,8 +4,9 @@ EasyBook is a conversational booking assistant for guesthouses, small hotels
 and holiday rentals. The goal is to let guests check availability, get a quote
 and manage a stay by chat or email.
 
-**Today you can try browser chat without a guest account.** Each message gets
-a standalone reply. Refreshing clears the transcript. Email, availability
+**Today you can try browser chat without a guest account.** The assistant
+uses the last ten exchanges for follow-ups. Select **New chat** or refresh
+to start fresh. This leaves the previous chat in server storage. Email, availability
 checks and reservations are still planned.
 
 ## Start with your coding agent
@@ -30,7 +31,7 @@ pnpm dev
 ```
 
 Open the local URL and select **Help me request a late check-in**.
-You should see a suggested message you can send to the property.
+Then ask “Can you make it shorter?” to revise the suggested message.
 
 ## Before contributing
 

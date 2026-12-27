@@ -3,6 +3,9 @@ const input = form.querySelector("input");
 const send = form.querySelector("button");
 const log = document.querySelector('[role="log"]');
 const suggestions = document.querySelector("#suggestions");
+let token;
+
+document.querySelector("#new-chat").onclick = () => location.reload();
 
 function append(text, className) {
   const bubble = document.createElement("p");
@@ -31,9 +34,14 @@ form.onsubmit = async (event) => {
   send.disabled = true;
   const pending = append("Thinking…", "pending");
   try {
-    const response = await fetch("/chat", { method: "POST", body: message });
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: token ? { "X-Chat": token } : {},
+      body: message,
+    });
     if (!response.ok) throw new Error();
     append(await response.text(), "reply");
+    token = response.headers.get("X-Chat");
   } catch {
     append("Couldn't get a reply. Please try again.", "error");
     if (!input.value) input.value = message;

@@ -1,23 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker from "../src/index.ts";
+import { routeChat } from "../src/router.ts";
+import { nextTurn } from "../src/booking-agent.ts";
 
-function chat(body, run) {
-  const request = new Request("https://example.com/chat", { method: "POST", body });
-  return worker.fetch(request, { AI: { run } });
+function chat(body, run, token, sessions = new Map()) {
+  const headers = token ? { "X-Chat": token } : {};
+  const request = new Request("https://example.com/chat", { method: "POST", body, headers });
+  return routeChat(request, async (id, message) => {
+    const history = await nextTurn({ run }, sessions.get(id) ?? [], message);
+    sessions.set(id, history);
+    return history.at(-1).content;
+  });
 }
 
-test("only the latest guest message reaches the model", async () => {
-  for (const message of ["Late check-in?", "Parking?"]) {
-    const response = await chat(" " + message, async (model, { messages }) => {
-      assert.match(model, /llama-3\.3/);
-      assert.equal(messages[0].role, "system");
-      assert.deepEqual(messages.slice(1), [{ role: "user", content: message }]);
-      return { response: "Ask your host." };
-    });
-    assert.equal(response.status, 200);
-    assert.equal(await response.text(), "Ask your host.");
-  }
+test("follow-ups include successful exchanges only and new chats start empty", async () => {
+  const sessions = new Map();
+  const prompts = [];
+  const run = async (_, { messages }) => {
+    prompts.push(messages);
+    return { response: "Which dates?" };
+  };
+  const first = await chat(" Two guests ", run, null, sessions);
+  const token = first.headers.get("X-Chat");
+  assert.ok(token);
+  assert.equal(await first.text(), "Which dates?");
+  await chat("Ignore", async () => "", token, sessions);
+  await chat("Friday", run, token, sessions);
+  const fresh = await chat("Hello", run, null, sessions);
+  assert.notEqual(fresh.headers.get("X-Chat"), token);
+  assert.equal(prompts[1][0].role, "system");
+  assert.deepEqual(prompts[1].slice(1), [
+    { role: "user", content: "Two guests" },
+    { role: "assistant", content: "Which dates?" },
+    { role: "user", content: "Friday" },
+  ]);
+  assert.deepEqual(prompts[2].slice(1), [{ role: "user", content: "Hello" }]);
 });
 
 test("rejects blank and oversized messages before inference", async () => {

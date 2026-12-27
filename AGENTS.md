@@ -18,8 +18,10 @@ Keep the browser demo accessible to reviewers without a guest account.
 
 ## Architecture and direction
 
-Today, `POST /chat` sends one plain-text message to Llama 3.3 on Workers AI.
-The browser holds the transcript. Build toward the following design.
+Today, `POST /chat` uses one SQLite-backed Agent per demo chat. The browser
+keeps the opaque X-Chat bearer token in memory. Refresh and New chat drop
+it. Llama receives up to ten previous exchanges. The session restoration
+and guest ownership design below is planned before adding booking tools.
 
 - Serve the UI with Workers Static Assets. Keep the browser (`fetch`) and
   Cloudflare Email Service (`email`) adapters and shared TypeScript router
