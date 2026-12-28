@@ -1,19 +1,23 @@
-import { Agent } from "agents";
-import { ThinkHarness } from "agents/harness/think";
+import { DurableObject } from "cloudflare:workers";
+import { Lifecycle } from "agents/lifecycle";
+import { WebSockets } from "agents/websockets";
+import { ThinkChat, ThinkHarness } from "agents/harness/think";
 import { createAI } from "agents/models/ai-sdk";
 
 export type Env = { AI: Ai };
 
-export class BookingAgent extends Agent<Env> {
+export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
     system: "Reply briefly. If the user says foo, reply with just bar.",
   });
 
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    this.lifecycle.use(this.harness);
-  }
+  private webSockets = new WebSockets();
+  private chat = new ThinkChat({ harness: this.harness, webSockets: this.webSockets });
+  readonly lifecycle = Lifecycle.install(this)
+    .use(this.harness)
+    .use(this.webSockets)
+    .use(this.chat);
 
   async reply(message: string) {
     const result = await this.harness.prompt(message);

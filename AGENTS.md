@@ -1,6 +1,6 @@
 # ThinkHarness demo
 
-Keep the example small. The browser form lives in `index.html`.
+Keep the example small. The Svelte chat lives in `src/App.svelte`.
 The Worker lives in `src/index.ts` and BookingAgent in `src/booking-agent.ts`.
 
 Use strict TypeScript, pnpm and the Cloudflare CLI with `cloudflare.config.ts`.

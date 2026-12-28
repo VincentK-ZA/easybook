@@ -3,30 +3,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ThinkHarness demo</title>
-  <h1>ThinkHarness demo</h1>
-  <form>
-    <label>Message <input value="foo" required /></label>
-    <button>Send</button>
-  </form>
-  <p><output></output></p>
-  <script>
-    const form = document.querySelector("form");
-    const output = document.querySelector("output");
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      form.querySelector("button").disabled = true;
-      output.value = "Thinking…";
-      try {
-        const response = await fetch("/chat", {
-          method: "POST",
-          body: form.querySelector("input").value,
-        });
-        output.value = response.ok ? await response.text() : "Could not get a reply.";
-      } catch {
-        output.value = "Could not reach the Worker.";
-      } finally {
-        form.querySelector("button").disabled = false;
-      }
-    };
-  </script>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

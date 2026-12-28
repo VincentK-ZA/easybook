@@ -5,21 +5,26 @@
     "prompts": "node scripts/export-prompts.mjs",
     "dev": "cf dev",
     "build": "cf build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.client.json"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261223.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "cf": "1.4.0",
     "prettier": "3.10.3",
+    "svelte-check": "^4.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "type": "module",
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",
+    "@ai-sdk/svelte": "^5.0.211",
     "agents": "^0.38.1",
-    "ai": "^7.1.20",
+    "ai": "^7.1.21",
+    "svelte": "^5.63.0",
     "zod": "^4.6.6"
   }
 }

@@ -1,7 +1,8 @@
 # ThinkHarness demo
 
-Send `foo` and the model should reply `bar`. Each submission starts a fresh
-Cloudflare Agent running ThinkHarness.
+Send `foo` and the model should reply `bar`. Try asking “What was my first message?”
+The Svelte UI streams replies over a WebSocket to one BookingAgent per
+page load. Refresh to start a new conversation.
 
 ## Run locally
 
@@ -14,7 +15,7 @@ pnpm exec cf auth login
 pnpm dev
 ```
 
-Open the URL printed by the dev server and click **Send**.
+Open the URL printed by the dev server and send a message.
 Edit the system prompt in [src/booking-agent.ts](src/booking-agent.ts) to change the reply.
 
 ## Deployment
@@ -30,5 +31,6 @@ the build and check that the live demo answers a prompt.
 ## Observability
 
 Open the `think-hello` Worker in Cloudflare and select **Observability**.
-Send a message and look for `POST /chat` in logs and traces.
+Look for WebSocket connections to `/chat/<id>` in logs and traces.
+The deployment check uses a separate one-shot `POST /chat` request.
 The demo samples 100% of requests and redacts URL query strings.

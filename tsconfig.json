@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "cloudflare.config.ts"]
+  "include": ["src/index.ts", "cloudflare.config.ts"]
 }
