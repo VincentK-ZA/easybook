@@ -26,3 +26,9 @@ GitHub Actions checks types and builds pull requests and pushes to `main`.
 To enable deployment, set the repository secret `CLOUDFLARE_API_TOKEN`
 and then the variable `CLOUDFLARE_ACCOUNT_ID`. Runs on `main` will deploy
 the build and check that the live demo answers a prompt.
+
+## Observability
+
+Open the `think-hello` Worker in Cloudflare and select **Observability**.
+Send a message and look for `POST /chat` in logs and traces.
+The demo samples 100% of requests and redacts URL query strings.
