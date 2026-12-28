@@ -1,11 +1,10 @@
-import { tool } from "ai";
-import { z } from "zod";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
 import { WebSockets } from "agents/websockets";
 import { ThinkChat, ThinkHarness } from "agents/harness/think";
 import { createAI } from "agents/models/ai-sdk";
 import { buildSystemPrompt } from "./system-prompt.ts";
+import * as tools from "./tools/index.ts";
 
 export type Env = { AI: Ai };
 
@@ -13,16 +12,7 @@ export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
     system: buildSystemPrompt(),
-    tools: {
-      listUnits: tool({
-        description: "List all accommodation units and their guest capacities.",
-        inputSchema: z.object({}),
-        execute: async () => [
-          { id: "studio", name: "Garden Studio", maxGuests: 2 },
-          { id: "cottage", name: "Family Cottage", maxGuests: 4 },
-        ],
-      }),
-    },
+    tools,
   });
 
   private webSockets = new WebSockets();
