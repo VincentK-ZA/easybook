@@ -12,11 +12,24 @@ export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
     system: buildSystemPrompt(),
-    tools: bookingTools(
-      this.ctx.exports.BookingCalendar.getByName("easybook"),
-      this.ctx.id.name!.split(":")[0],
-    ),
+    tools: bookingTools(this.ctx, this.ctx.id.name!),
+    hooks: {
+      beforeTurn: ({ operationId, step, system }) => {
+        const id = /^booking-([a-f0-9]{32})$/.exec(operationId)?.[1];
+        if (!id) return;
+        return {
+          system: `${system}\nThe workflow for booking ${id} finished. Check listBookings now and briefly update the guest about that booking using the fresh result.`,
+          activeTools: ["listBookings"],
+          toolChoice:
+            step === 0 ? { type: "tool", toolName: "listBookings" } : "none",
+        };
+      },
+    },
   });
+
+  async notifyBooking(id: string) {
+    await this.harness.session().continue({ operationId: "booking-" + id });
+  }
 
   private webSockets = new WebSockets();
   private chat = new ThinkChat({

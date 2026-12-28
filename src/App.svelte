@@ -1,4 +1,6 @@
 <script lang="ts">
+  import BookingCard from "./BookingCard.svelte";
+  import type { Booking } from "./booking.ts";
   import { getToolName, isToolUIPart, type ToolUIPart, type DynamicToolUIPart } from "ai";
   import { Chat } from "@ai-sdk/svelte";
   import { WebSocketChatTransport } from "agents/chat/transport";
@@ -16,17 +18,63 @@
   // The browser sends this header on both fetch and WebSocket upgrades.
   function setGuestCookie(id: string) {
     const secure = location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `easybook_guest=${encodeURIComponent(id)}; Path=/chats; SameSite=Strict; Max-Age=${id ? 31536000 : 0}${secure}`;
+    document.cookie = `easybook_guest=${encodeURIComponent(id)}; Path=/; SameSite=Strict; Max-Age=${id ? 31536000 : 0}${secure}`;
   }
 
+  document.cookie = "easybook_guest=; Path=/chats; Max-Age=0";
+  const host = location.pathname === "/host";
   const initial = readGuest();
+  if (initial) setGuestCookie(initial.id);
   let guest = $state.raw(initial);
+  let queue = $state<Booking[]>([]);
+  let notice = $state("");
+  let deciding = $state(false);
+
+  async function refreshQueue() {
+    try {
+      const response = await fetch("/host/bookings?status=pending");
+      if (!response.ok) throw new Error();
+      queue = await response.json();
+    } catch {
+      notice = "Could not refresh bookings.";
+    }
+  }
+
+  $effect(() => {
+    if (!host || !guest) return;
+    void refreshQueue();
+    const timer = setInterval(refreshQueue, 2500);
+    return () => clearInterval(timer);
+  });
+
+  async function decide(id: string, decision: "approve" | "decline") {
+    deciding = true;
+    try {
+      const result = await fetch(`/host/bookings/${id}/decision`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({decision})
+      });
+      if (!result.ok) throw new Error();
+      notice = decision === "approve" ? "Approval submitted." : "Decline submitted.";
+      queue = queue.filter(row => row.id !== id);
+    } catch {
+      notice = "Decision could not be submitted. Check the current booking status.";
+      await refreshQueue();
+    } finally {
+      deciding = false;
+    }
+  }
+
+  function requested(part: ToolUIPart | DynamicToolUIPart) {
+    if (getToolName(part) === "requestBooking" && part.state === "output-available")
+      return (part.output as { booking?: Booking } | null)?.booking;
+  }
   let active = $state("");
   let socket: WebSocket | undefined;
   let chat = $state.raw(new Chat({}));
   let connection = $state("Ready");
   let draft = $state("");
-  let log: HTMLElement;
+  let log = $state<HTMLElement>();
   const busy = $derived(connection === "Connecting" || chat.status === "submitted" || chat.status === "streaming");
 
   async function openChat(id: string, firstMessage?: string) {
@@ -53,6 +101,13 @@
         messages: chat.messages,
         transport: new WebSocketChatTransport({ agent: ws }),
       });
+      // A server continuation extends an existing assistant message in place.
+      ws.onmessage = ({ data }) => {
+        if (socket !== ws || busy || typeof data !== "string" || !data.startsWith("{")) return;
+        const frame = JSON.parse(data);
+        if (frame.type === "cf_agent_chat_messages" && !frame.connect)
+          chat.messages = frame.messages;
+      };
       ws.onopen = () => {
         if (socket !== ws) return;
         connection = "Connected";
@@ -69,7 +124,7 @@
     }
   }
 
-  if (initial?.chats.length) void openChat(initial.chats[0].id);
+  if (!host && initial?.chats.length) void openChat(initial.chats[0].id);
   onDestroy(() => socket?.close());
 
   function reset() {
@@ -110,7 +165,7 @@
 
   $effect(() => {
     const messages = chat.messages;
-    if (messages.length) tick().then(() => log.scrollTop = log.scrollHeight);
+    if (messages.length) tick().then(() => { if (log) log.scrollTop = log.scrollHeight; });
   });
 </script>
 
@@ -122,47 +177,72 @@
 }} />
 
 <main>
-  <header>
-    <h1>Easybook</h1>
-    <small class={{ online: connection === "Connected" }}>{connection}</small>
-  </header>
-  <nav aria-label="Chat history">
-    <select aria-label="Previous chats" value={active} disabled={busy}
-      onchange={(event) => openChat(event.currentTarget.value)}>
-      <option value="">New chat</option>
-      {#each guest?.chats ?? [] as item (item.id)}
-        <option value={item.id}>{item.title}</option>
+  {#if host}
+    <header><h1>Host review</h1><a href="/">Guest chat</a></header>
+    <p>Demo inbox · Only requests from this browser’s guest appear here.</p>
+    <small role="status">{notice}</small>
+    <section aria-label="Pending requests">
+      {#each queue as row (row.id)}
+        <article>
+          <BookingCard booking={row} />
+          <nav aria-label="Host decision">
+            <button disabled={deciding} onclick={() => decide(row.id, "approve")}>Approve</button>
+            <button disabled={deciding} onclick={() => decide(row.id, "decline")}>Decline</button>
+          </nav>
+        </article>
+      {:else}
+        <p>No requests awaiting review.</p>
       {/each}
-    </select>
-    <button disabled={busy || !active} onclick={() => openChat("")}>New chat</button>
-    <button disabled={busy || !guest} onclick={reset}>Reset</button>
-  </nav>
-  <section role="log" aria-label="Chat" bind:this={log}>
-    {#each chat.messages as message (message.id)}
-      <article class={{ mine: message.role === "user" }}>
-        <strong>{message.role === "user" ? "You" : "BookingAgent"}</strong>
-        {#each message.parts as part}
-          {#if part.type === "text" && part.text}
-            <div class="message">{@html markdown.render(part.text)}</div>
-          {:else if isToolUIPart(part)}
-            <small class="activity">{toolStatus(part)}</small>
-          {/if}
+    </section>
+  {:else}
+    <header>
+      <h1>Easybook</h1>
+      <a href="/host" target="_blank" rel="noopener">Host review ↗</a>
+      <small class={{ online: connection === "Connected" }}>{connection}</small>
+    </header>
+    <nav aria-label="Chat history">
+      <select aria-label="Previous chats" value={active} disabled={busy}
+        onchange={(event) => openChat(event.currentTarget.value)}>
+        <option value="">New chat</option>
+        {#each guest?.chats ?? [] as item (item.id)}
+          <option value={item.id}>{item.title}</option>
         {/each}
-      </article>
-    {:else}
-      <p>Try asking “What units do you have?”</p>
-    {/each}
-    {#if chat.status === "submitted"}<p>Thinking…</p>{/if}
-  </section>
-  {#if connection === "Disconnected"}
-    <p role="alert">Connection lost. <button onclick={() => openChat(active)}>Reconnect</button></p>
-  {:else if chat.error}
-    <p role="alert">Couldn’t get a reply. Please try again.</p>
+      </select>
+      <button disabled={busy || !active} onclick={() => openChat("")}>New chat</button>
+      <button disabled={busy || !guest} onclick={reset}>Reset</button>
+    </nav>
+    <section role="log" aria-label="Chat" bind:this={log}>
+      {#each chat.messages as message (message.id)}
+        <article class={{ mine: message.role === "user" }}>
+          <strong>{message.role === "user" ? "You" : "BookingAgent"}</strong>
+          {#each message.parts as part}
+            {#if part.type === "text" && part.text}
+              <div class="message">{@html markdown.render(part.text)}</div>
+            {:else if isToolUIPart(part)}
+              {const row = $derived(requested(part))}
+              {#if row}
+                <BookingCard booking={row} live />
+              {:else}
+                <small class="activity">{toolStatus(part)}</small>
+              {/if}
+            {/if}
+          {/each}
+        </article>
+      {:else}
+        <p>Try asking “What units do you have?”</p>
+      {/each}
+      {#if chat.status === "submitted"}<p>Thinking…</p>{/if}
+    </section>
+    {#if connection === "Disconnected"}
+      <p role="alert">Connection lost. <button onclick={() => openChat(active)}>Reconnect</button></p>
+    {:else if chat.error}
+      <p role="alert">Couldn’t get a reply. Please try again.</p>
+    {/if}
+    <form onsubmit={send}>
+      <input aria-label="Message" placeholder="Message BookingAgent" bind:value={draft} />
+      <button disabled={busy || !draft.trim() || connection === "Disconnected"}>Send</button>
+    </form>
   {/if}
-  <form onsubmit={send}>
-    <input aria-label="Message" placeholder="Message BookingAgent" bind:value={draft} />
-    <button disabled={busy || !draft.trim() || connection === "Disconnected"}>Send</button>
-  </form>
 </main>
 
 <style>

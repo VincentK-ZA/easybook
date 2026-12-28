@@ -1,6 +1,9 @@
+import { booking } from "./booking-calendar.ts";
+import { requestBooking } from "./booking-workflow.ts";
 import { z } from "zod";
 import type { Env } from "./booking-agent.ts";
 
+export { BookingWorkflow } from "./booking-workflow.ts";
 export { BookingAgent } from "./booking-agent.ts";
 export { BookingCalendar } from "./booking-calendar.ts";
 
@@ -59,9 +62,63 @@ function chatId(route: URLPattern, request: Request) {
   return z.uuid().safeParse(route.exec(request.url)?.pathname.groups.id).data;
 }
 
+async function bookings(request: Request, ctx: ExecutionContext, path: string) {
+  const guest = guestId(request.headers);
+  if (!guest) return new Response("Invalid guest", { status: 400 });
+  const calendar = ctx.exports.BookingCalendar.getByName("easybook");
+  const json = (body: unknown, status = 200) =>
+    Response.json(body, {
+      status,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  if (request.method === "GET") {
+    if (path === "/host/bookings") {
+      const rows = await calendar.listBookings(guest);
+      return json(rows.filter((row) => row.status === "pending"));
+    }
+    const id = /^\/bookings\/([a-f0-9]{32})$/.exec(path)?.[1];
+    if (id) {
+      const [row] = await calendar.listBookings(guest, id);
+      if (row) return json(row);
+    }
+  }
+  if (request.method === "POST") {
+    const body = await request.json().catch(() => null);
+    if (path === "/bookings") {
+      const input = booking.safeParse(body);
+      const key = request.headers.get("Idempotency-Key") ?? crypto.randomUUID();
+      if (!input.success || !key || key.length > 128)
+        return json({ error: "Invalid booking or key" }, 400);
+      const result = await requestBooking(
+        ctx,
+        { guestId: guest },
+        input.data,
+        key,
+      );
+      return result.booking ? json(result.booking, 202) : json(result, 400);
+    }
+    const id = /^\/host\/bookings\/([a-f0-9]{32})\/decision$/.exec(path)?.[1];
+    if (id) {
+      const parsed = z
+        .object({ decision: z.enum(["approve", "decline"]) })
+        .safeParse(body);
+      if (!parsed.success) return json({ error: "Invalid decision" }, 400);
+      if (!(await calendar.decide(guest, id, parsed.data.decision)))
+        return json({ error: "Booking no longer awaiting this decision" }, 409);
+      const instance = await ctx.exports.BookingWorkflow.get(id);
+      await instance.sendEvent({ type: "host-decision", payload: { id } });
+      return json({ id }, 202);
+    }
+  }
+  return json({ error: "Not found" }, 404);
+}
+
 export default {
   fetch(request, _env, ctx) {
-    if (request.method === "POST" && new URL(request.url).pathname === "/chats")
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/bookings") || path.startsWith("/host/bookings"))
+      return bookings(request, ctx, path);
+    if (request.method === "POST" && path === "/chats")
       return sendOneShotMessage(request, ctx);
 
     if (request.method === "GET") {

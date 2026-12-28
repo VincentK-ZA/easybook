@@ -6,6 +6,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-17",
     entrypoint: "./src/index.ts",
     compatibilityFlags: ["nodejs_compat"],
+    assets: { notFoundHandling: "single-page-application" },
     observability: {
       enabled: true,
       redactQueryString: true,
@@ -15,9 +16,12 @@ export default defineConfig({
     exports: {
       BookingAgent: exports.durableObject({ storage: "sqlite" }),
       BookingCalendar: exports.durableObject({ storage: "sqlite" }),
+      BookingWorkflow: exports.workflow({ name: "easybook-booking" }),
     },
     env: {
-      AI: bindings.ai({ dev: { remote: true } }),
+      ...(process.env.EASYBOOK_OFFLINE === "1"
+        ? {}
+        : { AI: bindings.ai({ dev: { remote: true } }) }),
     },
   },
 });

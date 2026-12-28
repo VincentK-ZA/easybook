@@ -5,7 +5,7 @@ import type { Calendar } from "./index.ts";
 export const listBookings = (calendar: Calendar, guestId: string) =>
   tool({
     description:
-      "List this guest's reservations across all chats, newest first.",
+      "List this guest's bookings with current status across all chats, newest first.",
     inputSchema: z.object({}),
     execute: () => calendar.listBookings(guestId),
   });
