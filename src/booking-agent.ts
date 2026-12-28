@@ -28,6 +28,10 @@ export class BookingAgent extends DurableObject<Env> {
     .use(this.webSockets)
     .use(this.chat);
 
+  async messages() {
+    return this.harness.session().messages();
+  }
+
   async reply(message: string) {
     const result = await this.harness.prompt(message);
     if (result.status !== "done") throw new Error(result.reason);

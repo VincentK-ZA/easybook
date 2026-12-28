@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Env } from "./booking-agent.ts";
 
 export { BookingAgent } from "./booking-agent.ts";
@@ -12,30 +13,67 @@ declare global {
   }
 }
 
+const chat = new URLPattern({ pathname: "/chats/:id" });
+const messages = new URLPattern({ pathname: "/chats/:id/messages" });
+
+function guestId(headers: Headers) {
+  const cookie = headers
+    .get("Cookie")
+    ?.split(";")
+    .map((value) => value.trim())
+    .find((value) => value.startsWith("easybook_guest="));
+  return z.uuid().safeParse(cookie?.split("=")[1]).data;
+}
+
+async function sendOneShotMessage(request: Request, ctx: ExecutionContext) {
+  const message = (await request.text()).trim();
+  if (!message) return new Response("Enter a message", { status: 400 });
+
+  const agent = ctx.exports.BookingAgent.getByName(crypto.randomUUID());
+  return new Response(await agent.reply(message));
+}
+
+function connectChat(request: Request, ctx: ExecutionContext, id: string) {
+  const guest = guestId(request.headers);
+  if (!guest) return new Response("Invalid guest", { status: 400 });
+
+  const agent = ctx.exports.BookingAgent.getByName(`${guest}:${id}`);
+  return agent.fetch(request);
+}
+
+async function listMessages(
+  request: Request,
+  ctx: ExecutionContext,
+  id: string,
+) {
+  const guest = guestId(request.headers);
+  if (!guest) return new Response("Invalid guest", { status: 400 });
+
+  const agent = ctx.exports.BookingAgent.getByName(`${guest}:${id}`);
+  return Response.json(await agent.messages(), {
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+function chatId(route: URLPattern, request: Request) {
+  return z.uuid().safeParse(route.exec(request.url)?.pathname.groups.id).data;
+}
+
 export default {
-  async fetch(request, _env, ctx) {
-    const { pathname: path, searchParams } = new URL(request.url);
-    const chat = /^\/chat\/([0-9a-f-]{36})(\/get-messages)?$/.exec(path);
-    if (
-      chat &&
-      request.method === "GET" &&
-      (chat[2] || request.headers.get("Upgrade") === "websocket")
-    ) {
-      const guest = searchParams.get("guest");
-      if (!guest || !/^[0-9a-f-]{36}$/.test(guest))
-        return new Response("Invalid guest", { status: 400 });
-      return ctx.exports.BookingAgent.getByName(`${guest}:${chat[1]}`).fetch(
-        request,
-      );
+  fetch(request, _env, ctx) {
+    if (request.method === "POST" && new URL(request.url).pathname === "/chats")
+      return sendOneShotMessage(request, ctx);
+
+    if (request.method === "GET") {
+      if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+        const id = chatId(chat, request);
+        if (id) return connectChat(request, ctx, id);
+      } else {
+        const id = chatId(messages, request);
+        if (id) return listMessages(request, ctx, id);
+      }
     }
 
-    if (request.method !== "POST" || path !== "/chat")
-      return new Response("Not found", { status: 404 });
-
-    const message = (await request.text()).trim();
-    if (!message) return new Response("Enter a message", { status: 400 });
-
-    const agent = ctx.exports.BookingAgent.getByName(crypto.randomUUID());
-    return new Response(await agent.reply(message));
+    return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

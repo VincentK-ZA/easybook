@@ -13,6 +13,12 @@
     return JSON.parse(localStorage.getItem(key) ?? "null");
   }
 
+  // The browser sends this header on both fetch and WebSocket upgrades.
+  function setGuestCookie(id: string) {
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `easybook_guest=${encodeURIComponent(id)}; Path=/chats; SameSite=Strict; Max-Age=${id ? 31536000 : 0}${secure}`;
+  }
+
   const initial = readGuest();
   let guest = $state.raw(initial);
   let active = $state("");
@@ -32,15 +38,15 @@
     if (!id || !guest) return;
 
     connection = "Connecting";
-    const path = `/chat/${id}`;
-    const query = `?guest=${guest.id}`;
+    const path = `/chats/${id}`;
+    setGuestCookie(guest.id);
     try {
       if (!firstMessage) {
-        const response = await fetch(path + "/get-messages" + query, { cache: "no-store" });
+        const response = await fetch(`${path}/messages`);
         if (!response.ok) throw new Error();
         chat.messages = await response.json();
       }
-      const ws = new WebSocket(new URL(path + query, location.href));
+      const ws = new WebSocket(new URL(path, location.href));
       socket = ws;
       chat = new Chat({
         id,
@@ -68,6 +74,7 @@
 
   function reset() {
     if (!confirm("Forget this guest and all chats on this browser? Reservations will remain booked.")) return;
+    setGuestCookie("");
     localStorage.removeItem(key);
     draft = "";
     guest = null;

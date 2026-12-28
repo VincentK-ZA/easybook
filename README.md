@@ -43,6 +43,8 @@ the build and check that the live demo answers a prompt.
 ## Observability
 
 Open the `easybook` Worker in Cloudflare and select **Observability**.
-Look for WebSocket connections to `/chat/<id>` in logs and traces.
-The deployment check uses a separate one-shot `POST /chat` request.
+Look for WebSocket connections to `/chats/<id>` in logs and traces.
+History loads via `GET /chats/<id>/messages`. Both requests carry the guest ID
+in the `easybook_guest` cookie scoped to `/chats`.
+The deployment check uses a separate one-shot `POST /chats` request.
 The demo samples 100% of requests and redacts URL query strings.
