@@ -12,6 +12,7 @@
     "@cloudflare/workers-types": "^5.20261223.1",
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/markdown-it": "^14.2.0",
     "cf": "1.4.0",
     "prettier": "3.10.3",
     "svelte-check": "^4.8.2",
@@ -24,6 +25,7 @@
     "@ai-sdk/svelte": "^5.0.211",
     "agents": "^0.38.1",
     "ai": "^7.1.21",
+    "markdown-it": "^15.2.2",
     "svelte": "^5.63.0",
     "zod": "^4.6.6"
   }

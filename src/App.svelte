@@ -3,6 +3,9 @@
   import { Chat } from "@ai-sdk/svelte";
   import { WebSocketChatTransport } from "agents/chat/transport";
   import { onDestroy, tick } from "svelte";
+  import MarkdownIt from "markdown-it";
+
+  const markdown = new MarkdownIt({ html: false, breaks: true }).disable("image");
 
   const id = crypto.randomUUID();
   const socket = new WebSocket(new URL(`/chat/${id}`, location.href));
@@ -56,7 +59,7 @@
         <strong>{message.role === "user" ? "You" : "BookingAgent"}</strong>
         {#each message.parts as part}
           {#if part.type === "text" && part.text}
-            <p>{part.text}</p>
+            <div class="message">{@html markdown.render(part.text)}</div>
           {:else if isToolUIPart(part)}
             <small class="activity">{toolStatus(part)}</small>
           {/if}
@@ -90,9 +93,15 @@
   section { flex: 1; overflow-y: auto; padding: 1rem 0; }
   article { margin-bottom: 1rem; }
   strong { font-size: .85rem; }
-  article p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .2rem 0; }
+  .message { overflow-wrap: anywhere; overflow-x: auto; margin: .2rem 0; }
+  .message :global(p), .message :global(ul), .message :global(ol) { margin: .4rem 0; }
+  .message > :global(:first-child) { margin-top: 0; }
+  .message > :global(:last-child) { margin-bottom: 0; }
+  .message :global(pre) { overflow-x: auto; padding: .6rem; background: #0001; }
+  .message :global(table) { border-collapse: collapse; }
+  .message :global(td), .message :global(th) { padding: .25rem .5rem; border: 1px solid #ccc; }
   .mine { text-align: right; }
-  .mine p { display: inline-block; text-align: left; background: #f1f3f5; border-radius: 1rem; padding: .5rem 1rem; max-width: 80%; }
+  .mine .message { box-sizing: border-box; display: inline-block; text-align: left; background: #f1f3f5; border-radius: 1rem; padding: .5rem 1rem; max-width: 80%; }
   strong { display: block; }
   input, button { font: inherit; border: 1px solid #ccc; border-radius: .6rem; padding: .7rem 1rem; }
   input { min-width: 0; flex: 1; }
