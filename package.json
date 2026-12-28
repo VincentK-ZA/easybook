@@ -5,7 +5,7 @@
     "prompts": "node scripts/export-prompts.mjs",
     "dev": "cf dev",
     "build": "cf build",
-    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.client.json"
+    "typecheck": "tsc --noEmit -p tsconfig.worker.json && svelte-check --tsconfig ./tsconfig.client.json"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
