@@ -1,19 +1,16 @@
 {
-  "name": "easybook",
+  "name": "think-hello",
   "private": true,
   "scripts": {
     "prompts": "node scripts/export-prompts.mjs",
     "dev": "cf dev",
     "build": "cf build",
-    "typecheck": "tsc --noEmit",
-    "test:think": "pnpm build && node --test test/think.integration.mjs",
-    "test": "node --test test/*.test.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261223.1",
     "cf": "1.4.0",
-    "miniflare": "5.20261217.1",
     "prettier": "3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

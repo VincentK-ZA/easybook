@@ -1,42 +1,32 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>EasyBook · Guest chat</title>
-    <link rel="stylesheet" href="/src/chat.css">
-    <script type="module" src="/src/chat.js"></script>
-  </head>
-  <body>
-    <main>
-      <header>
-        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-          <rect width="40" height="40" rx="13" fill="#116455"/>
-          <path d="M9 19 20 9l11 10v10H18l-6 4v-4H9Z M18 29V19h5v10" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/>
-        </svg>
-        <h1>EasyBook</h1>
-        <select aria-label="Chats"><option value="">New chat</option></select>
-        <button id="reset">Reset guest</button>
-        <button id="new-chat">New chat</button>
-      </header>
-      <section role="log" aria-label="Guest chat">
-        <p>Hi! I can help you check availability, quote a stay or manage a demo booking. What would you like to ask?</p>
-        <div id="suggestions">
-          <button>My bookings</button>
-          <button>Help me request a late check-in</button>
-        </div>
-      </section>
-      <footer>
-        <form>
-          <input aria-label="Message" placeholder="Ask about your stay…" maxlength="2000" required autocomplete="off">
-          <button aria-label="Send message">
-            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-              <path d="M11 19V4m-7 7 7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        </form>
-        Simulated stays · No real reservations or charges.
-      </footer>
-    </main>
-  </body>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ThinkHarness demo</title>
+  <h1>ThinkHarness demo</h1>
+  <form>
+    <label>Message <input value="foo" required /></label>
+    <button>Send</button>
+  </form>
+  <p><output></output></p>
+  <script>
+    const form = document.querySelector("form");
+    const output = document.querySelector("output");
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      form.querySelector("button").disabled = true;
+      output.value = "Thinking…";
+      try {
+        const response = await fetch("/chat", {
+          method: "POST",
+          body: form.querySelector("input").value,
+        });
+        output.value = response.ok ? await response.text() : "Could not get a reply.";
+      } catch {
+        output.value = "Could not reach the Worker.";
+      } finally {
+        form.querySelector("button").disabled = false;
+      }
+    };
+  </script>
 </html>
