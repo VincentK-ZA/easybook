@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getToolName, isToolUIPart, type ToolUIPart, type DynamicToolUIPart } from "ai";
   import { Chat } from "@ai-sdk/svelte";
   import { WebSocketChatTransport } from "agents/chat/transport";
   import { onDestroy, tick } from "svelte";
@@ -18,6 +19,17 @@
   socket.onopen = () => connection = "Connected";
   socket.onclose = () => connection = "Disconnected";
   onDestroy(() => socket.close());
+
+  function toolStatus(part: ToolUIPart | DynamicToolUIPart) {
+    const name = part.title || getToolName(part);
+    switch (part.state) {
+      case "approval-requested": return `${name} · Awaiting approval`;
+      case "output-available": return `✓ ${name} completed`;
+      case "output-error": return `${name} failed`;
+      case "output-denied": return `${name} denied`;
+      default: return `Running ${name}…`;
+    }
+  }
 
   async function send(event: SubmitEvent) {
     event.preventDefault();
@@ -42,7 +54,13 @@
     {#each chat.messages as message (message.id)}
       <article class={{ mine: message.role === "user" }}>
         <strong>{message.role === "user" ? "You" : "BookingAgent"}</strong>
-        <p>{message.parts.filter(part => part.type === "text").map(part => part.text).join("")}</p>
+        {#each message.parts as part}
+          {#if part.type === "text" && part.text}
+            <p>{part.text}</p>
+          {:else if isToolUIPart(part)}
+            <small class="activity">{toolStatus(part)}</small>
+          {/if}
+        {/each}
       </article>
     {:else}
       <p>Try asking “What units do you have?”</p>
@@ -67,6 +85,7 @@
   header { justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid #ddd; }
   h1 { font-size: 1.15rem; margin: 0; }
   small, section > p { color: #666; }
+  .activity { display: block; margin: .2rem 0; }
   .online { color: #167049; }
   section { flex: 1; overflow-y: auto; padding: 1rem 0; }
   article { margin-bottom: 1rem; }
