@@ -1,12 +1,13 @@
 import type { Env } from "./booking-agent.ts";
 
 export { BookingAgent } from "./booking-agent.ts";
+export { BookingCalendar } from "./booking-calendar.ts";
 
 declare global {
   namespace Cloudflare {
     interface GlobalProps {
       mainModule: typeof import("./index.ts");
-      durableNamespaces: "BookingAgent";
+      durableNamespaces: "BookingAgent" | "BookingCalendar";
     }
   }
 }

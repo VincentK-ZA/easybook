@@ -4,7 +4,7 @@ import { WebSockets } from "agents/websockets";
 import { ThinkChat, ThinkHarness } from "agents/harness/think";
 import { createAI } from "agents/models/ai-sdk";
 import { buildSystemPrompt } from "./system-prompt.ts";
-import * as tools from "./tools/index.ts";
+import { bookingTools } from "./tools/index.ts";
 
 export type Env = { AI: Ai };
 
@@ -12,7 +12,7 @@ export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
     system: buildSystemPrompt(),
-    tools,
+    tools: bookingTools(this.ctx.exports.BookingCalendar.getByName("easybook")),
   });
 
   private webSockets = new WebSockets();

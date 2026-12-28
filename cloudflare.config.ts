@@ -14,6 +14,7 @@ export default defineConfig({
     },
     exports: {
       BookingAgent: exports.durableObject({ storage: "sqlite" }),
+      BookingCalendar: exports.durableObject({ storage: "sqlite" }),
     },
     env: {
       AI: bindings.ai({ dev: { remote: true } }),

@@ -1,11 +1,10 @@
 import { tool } from "ai";
 import { z } from "zod";
+import type { Calendar } from "./index.ts";
 
-export const listUnits = tool({
-  description: "List all accommodation units and their guest capacities.",
-  inputSchema: z.object({}),
-  execute: async () => [
-    { id: "studio", name: "Garden Studio", maxGuests: 2 },
-    { id: "cottage", name: "Family Cottage", maxGuests: 4 },
-  ],
-});
+export const listUnits = (calendar: Calendar) =>
+  tool({
+    description: "List accommodation units and guest capacities.",
+    inputSchema: z.object({}),
+    execute: () => calendar.listUnits(),
+  });
