@@ -15,7 +15,7 @@ pnpm dev
 ```
 
 Open the URL printed by the dev server and click **Send**.
-Edit the system prompt in [src/index.ts](src/index.ts) to change the reply.
+Edit the system prompt in [src/booking-agent.ts](src/booking-agent.ts) to change the reply.
 
 ## Deployment
 

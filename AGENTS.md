@@ -1,7 +1,7 @@
 # ThinkHarness demo
 
 Keep the example small. The browser form lives in `index.html`.
-The Worker and Agent live in `src/index.ts`.
+The Worker lives in `src/index.ts` and BookingAgent in `src/booking-agent.ts`.
 
 Use strict TypeScript, pnpm and the Cloudflare CLI with `cloudflare.config.ts`.
 Consult the Cloudflare, cf-cli and Agents SDK skills for Cloudflare changes.

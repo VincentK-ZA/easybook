@@ -13,7 +13,8 @@ export default defineConfig({
       traces: { enabled: true, headSamplingRate: 1 },
     },
     exports: {
-      Conversation: exports.durableObject({ storage: "sqlite" }),
+      Conversation: exports.durableObject({ state: "renamed", renamedTo: "BookingAgent" }),
+      BookingAgent: exports.durableObject({ storage: "sqlite" }),
     },
     env: {
       AI: bindings.ai({ dev: { remote: true } }),
