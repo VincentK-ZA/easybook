@@ -1,13 +1,13 @@
 # Easybook
 
-Send `foo` and the model should reply `bar`. Try asking “What was my first message?”
+Try asking “What units do you have?”
 The Svelte UI streams replies over a WebSocket to one BookingAgent per
 page load. Refresh to start a new conversation.
 
 ## Run locally
 
 Use Node.js 24, pnpm and a Cloudflare account with Workers AI access.
-Local development uses your account’s Workers AI quota.
+Local development calls GPT-6 Luna through the remote AI binding and requires Cloudflare AI Gateway unified billing credits.
 
 ```sh
 pnpm install
@@ -16,12 +16,12 @@ pnpm dev
 ```
 
 Open the URL printed by the dev server and send a message.
-Edit the system prompt in [src/booking-agent.ts](src/booking-agent.ts) to change the reply.
+Edit the system prompt in [src/system-prompt.ts](src/system-prompt.ts) to change the reply.
 
 ## Deployment
 
 [Try the live demo](https://easybook.vincent-v-kruger.workers.dev/).
-Anyone with the URL can use the account’s Workers AI quota.
+Anyone with the URL can consume the account’s AI Gateway credits once this version is deployed.
 
 GitHub Actions checks types and builds pull requests and pushes to `main`.
 To enable deployment, set the repository secret `CLOUDFLARE_API_TOKEN`

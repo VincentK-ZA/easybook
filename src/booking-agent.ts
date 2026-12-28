@@ -1,19 +1,35 @@
+import { tool } from "ai";
+import { z } from "zod";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
 import { WebSockets } from "agents/websockets";
 import { ThinkChat, ThinkHarness } from "agents/harness/think";
 import { createAI } from "agents/models/ai-sdk";
+import { buildSystemPrompt } from "./system-prompt.ts";
 
 export type Env = { AI: Ai };
 
 export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
-    model: createAI({ binding: this.env.AI })("@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
-    system: "Reply briefly. If the user says foo, reply with just bar.",
+    model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
+    system: buildSystemPrompt(),
+    tools: {
+      listUnits: tool({
+        description: "List all accommodation units and their guest capacities.",
+        inputSchema: z.object({}),
+        execute: async () => [
+          { id: "studio", name: "Garden Studio", maxGuests: 2 },
+          { id: "cottage", name: "Family Cottage", maxGuests: 4 },
+        ],
+      }),
+    },
   });
 
   private webSockets = new WebSockets();
-  private chat = new ThinkChat({ harness: this.harness, webSockets: this.webSockets });
+  private chat = new ThinkChat({
+    harness: this.harness,
+    webSockets: this.webSockets,
+  });
   readonly lifecycle = Lifecycle.install(this)
     .use(this.harness)
     .use(this.webSockets)
@@ -23,7 +39,11 @@ export class BookingAgent extends DurableObject<Env> {
     const result = await this.harness.prompt(message);
     if (result.status !== "done") throw new Error(result.reason);
     const answer = result.messages.at(-1);
-    if (answer?.role !== "assistant") throw new Error("Missing assistant reply");
-    return answer.parts.filter((part) => part.type === "text").map((part) => part.text).join("");
+    if (answer?.role !== "assistant")
+      throw new Error("Missing assistant reply");
+    return answer.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("");
   }
 }

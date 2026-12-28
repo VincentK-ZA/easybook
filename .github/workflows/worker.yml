@@ -37,5 +37,5 @@ jobs:
         if: vars.CLOUDFLARE_ACCOUNT_ID != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           reply=$(curl --fail --silent --show-error --retry 4 --retry-all-errors --max-time 30 \
-            --data 'foo' https://easybook.vincent-v-kruger.workers.dev/chat)
+            --data "What units do you have?" https://easybook.vincent-v-kruger.workers.dev/chat)
           test -n "$reply"

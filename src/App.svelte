@@ -45,7 +45,7 @@
         <p>{message.parts.filter(part => part.type === "text").map(part => part.text).join("")}</p>
       </article>
     {:else}
-      <p>Send <code>foo</code> to try the demo.</p>
+      <p>Try asking “What units do you have?”</p>
     {/each}
     {#if chat.status === "submitted"}<p>Thinking…</p>{/if}
   </section>
