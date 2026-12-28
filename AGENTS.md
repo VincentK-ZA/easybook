@@ -1,4 +1,4 @@
-# ThinkHarness demo
+# Easybook
 
 Keep the example small. The Svelte chat lives in `src/App.svelte`.
 The Worker lives in `src/index.ts` and BookingAgent in `src/booking-agent.ts`.

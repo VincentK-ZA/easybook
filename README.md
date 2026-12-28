@@ -1,4 +1,4 @@
-# ThinkHarness demo
+# Easybook
 
 Send `foo` and the model should reply `bar`. Try asking “What was my first message?”
 The Svelte UI streams replies over a WebSocket to one BookingAgent per
@@ -20,7 +20,7 @@ Edit the system prompt in [src/booking-agent.ts](src/booking-agent.ts) to change
 
 ## Deployment
 
-[Try the live demo](https://think-hello.vincent-v-kruger.workers.dev/).
+[Try the live demo](https://easybook.vincent-v-kruger.workers.dev/).
 Anyone with the URL can use the account’s Workers AI quota.
 
 GitHub Actions checks types and builds pull requests and pushes to `main`.
@@ -30,7 +30,7 @@ the build and check that the live demo answers a prompt.
 
 ## Observability
 
-Open the `think-hello` Worker in Cloudflare and select **Observability**.
+Open the `easybook` Worker in Cloudflare and select **Observability**.
 Look for WebSocket connections to `/chat/<id>` in logs and traces.
 The deployment check uses a separate one-shot `POST /chat` request.
 The demo samples 100% of requests and redacts URL query strings.

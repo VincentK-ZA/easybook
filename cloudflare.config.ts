@@ -2,7 +2,7 @@ import { bindings, defineConfig, exports } from "cf/config";
 
 export default defineConfig({
   worker: {
-    name: "think-hello",
+    name: "easybook",
     compatibilityDate: "2026-12-17",
     entrypoint: "./src/index.ts",
     compatibilityFlags: ["nodejs_compat"],
@@ -13,7 +13,6 @@ export default defineConfig({
       traces: { enabled: true, headSamplingRate: 1 },
     },
     exports: {
-      Conversation: exports.durableObject({ state: "renamed", renamedTo: "BookingAgent" }),
       BookingAgent: exports.durableObject({ storage: "sqlite" }),
     },
     env: {

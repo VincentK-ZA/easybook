@@ -35,7 +35,7 @@
 
 <main>
   <header>
-    <h1>ThinkHarness</h1>
+    <h1>Easybook</h1>
     <small class={{ online: connection === "Connected" }}>{connection}</small>
   </header>
   <section role="log" aria-label="Chat" bind:this={log}>
