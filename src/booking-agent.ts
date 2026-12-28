@@ -12,7 +12,10 @@ export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
     system: buildSystemPrompt(),
-    tools: bookingTools(this.ctx.exports.BookingCalendar.getByName("easybook")),
+    tools: bookingTools(
+      this.ctx.exports.BookingCalendar.getByName("easybook"),
+      this.ctx.id.name!.split(":")[0],
+    ),
   });
 
   private webSockets = new WebSockets();

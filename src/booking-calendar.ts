@@ -38,6 +38,26 @@ export class BookingCalendar extends DurableObject {
       );
       CREATE INDEX IF NOT EXISTS stays ON bookings(unitId, checkIn, checkOut);
     `);
+    // Existing demo reservations predate guest IDs.
+    if (
+      !this.sql
+        .exec("PRAGMA table_info(bookings)")
+        .toArray()
+        .some((column) => column.name === "guestId")
+    )
+      this.sql.exec("ALTER TABLE bookings ADD COLUMN guestId TEXT");
+  }
+
+  listBookings(guestId: string) {
+    return this.sql
+      .exec(
+        `
+      SELECT b.id, unitId, name, checkIn, checkOut, guests
+      FROM bookings b JOIN units u ON u.id = b.unitId
+      WHERE guestId = ? ORDER BY b.rowid DESC`,
+        guestId,
+      )
+      .toArray();
   }
 
   listUnits() {
@@ -59,16 +79,17 @@ export class BookingCalendar extends DurableObject {
     return { units };
   }
 
-  createBooking(input: z.infer<typeof booking>) {
+  createBooking(guestId: string, input: z.infer<typeof booking>) {
     const { unitId, guests, checkOut, checkIn } = booking.parse(input);
     const error = validate(input);
     if (error) return { error };
     // Recheck and reserve in a single statement, even if another chat booked first.
     const [reservation] = this.sql
       .exec(
-        `INSERT INTO bookings (id, unitId, checkIn, checkOut, guests)
-       SELECT ?, id, ?, ?, ? FROM units WHERE id = ? AND ${available}
-       RETURNING *`,
+        `INSERT INTO bookings (guestId, id, unitId, checkIn, checkOut, guests)
+       SELECT ?, ?, id, ?, ?, ? FROM units WHERE id = ? AND ${available}
+       RETURNING id, unitId, checkIn, checkOut, guests`,
+        guestId,
         crypto.randomUUID(),
         checkIn,
         checkOut,

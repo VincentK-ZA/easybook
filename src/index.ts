@@ -14,10 +14,19 @@ declare global {
 
 export default {
   async fetch(request, _env, ctx) {
-    const path = new URL(request.url).pathname;
-    const chat = /^\/chat\/([0-9a-f-]{36})$/.exec(path);
-    if (chat && request.headers.get("Upgrade") === "websocket") {
-      return ctx.exports.BookingAgent.getByName(chat[1]).fetch(request);
+    const { pathname: path, searchParams } = new URL(request.url);
+    const chat = /^\/chat\/([0-9a-f-]{36})(\/get-messages)?$/.exec(path);
+    if (
+      chat &&
+      request.method === "GET" &&
+      (chat[2] || request.headers.get("Upgrade") === "websocket")
+    ) {
+      const guest = searchParams.get("guest");
+      if (!guest || !/^[0-9a-f-]{36}$/.test(guest))
+        return new Response("Invalid guest", { status: 400 });
+      return ctx.exports.BookingAgent.getByName(`${guest}:${chat[1]}`).fetch(
+        request,
+      );
     }
 
     if (request.method !== "POST" || path !== "/chat")

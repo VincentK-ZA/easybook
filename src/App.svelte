@@ -7,21 +7,72 @@
 
   const markdown = new MarkdownIt({ html: false, breaks: true }).disable("image");
 
-  const id = crypto.randomUUID();
-  const socket = new WebSocket(new URL(`/chat/${id}`, location.href));
-  const chat = new Chat({
-    id,
-    transport: new WebSocketChatTransport({ agent: socket }),
-  });
+  type Guest = { id: string; chats: { id: string; title: string }[] };
+  const key = "easybook.guest";
+  function readGuest(): Guest | null {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  }
 
-  let connection = $state("Connecting");
+  const initial = readGuest();
+  let guest = $state.raw(initial);
+  let active = $state("");
+  let socket: WebSocket | undefined;
+  let chat = $state.raw(new Chat({}));
+  let connection = $state("Ready");
   let draft = $state("");
   let log: HTMLElement;
-  const busy = $derived(chat.status === "submitted" || chat.status === "streaming");
+  const busy = $derived(connection === "Connecting" || chat.status === "submitted" || chat.status === "streaming");
 
-  socket.onopen = () => connection = "Connected";
-  socket.onclose = () => connection = "Disconnected";
-  onDestroy(() => socket.close());
+  async function openChat(id: string, firstMessage?: string) {
+    socket?.close();
+    socket = undefined;
+    active = id;
+    chat = new Chat({});
+    connection = "Ready";
+    if (!id || !guest) return;
+
+    connection = "Connecting";
+    const path = `/chat/${id}`;
+    const query = `?guest=${guest.id}`;
+    try {
+      if (!firstMessage) {
+        const response = await fetch(path + "/get-messages" + query, { cache: "no-store" });
+        if (!response.ok) throw new Error();
+        chat.messages = await response.json();
+      }
+      const ws = new WebSocket(new URL(path + query, location.href));
+      socket = ws;
+      chat = new Chat({
+        id,
+        messages: chat.messages,
+        transport: new WebSocketChatTransport({ agent: ws }),
+      });
+      ws.onopen = () => {
+        if (socket !== ws) return;
+        connection = "Connected";
+        if (firstMessage) void chat.sendMessage({ text: firstMessage });
+      };
+      ws.onclose = () => {
+        if (socket !== ws) return;
+        if (connection === "Connecting" && firstMessage) draft = firstMessage;
+        connection = "Disconnected";
+      };
+    } catch {
+      draft = firstMessage ?? "";
+      connection = "Disconnected";
+    }
+  }
+
+  if (initial?.chats.length) void openChat(initial.chats[0].id);
+  onDestroy(() => socket?.close());
+
+  function reset() {
+    if (!confirm("Forget this guest and all chats on this browser? Reservations will remain booked.")) return;
+    localStorage.removeItem(key);
+    draft = "";
+    guest = null;
+    void openChat("");
+  }
 
   function toolStatus(part: ToolUIPart | DynamicToolUIPart) {
     const name = part.title || getToolName(part);
@@ -37,7 +88,15 @@
   async function send(event: SubmitEvent) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || busy || connection !== "Connected") return;
+    if (!text || busy || connection === "Disconnected") return;
+    if (!active) {
+      const current = readGuest() ?? { id: crypto.randomUUID(), chats: [] };
+      const id = crypto.randomUUID();
+      guest = { id: current.id, chats: [{ id, title: text.slice(0, 60) }, ...current.chats] };
+      localStorage.setItem(key, JSON.stringify(guest));
+      draft = "";
+      return openChat(id, text);
+    }
     draft = "";
     await chat.sendMessage({ text });
   }
@@ -48,11 +107,29 @@
   });
 </script>
 
+<svelte:window onstorage={(event) => {
+  if (event.key !== key && event.key !== null) return;
+  const current = readGuest();
+  if (guest && current?.id !== guest.id) location.reload();
+  else guest = current;
+}} />
+
 <main>
   <header>
     <h1>Easybook</h1>
     <small class={{ online: connection === "Connected" }}>{connection}</small>
   </header>
+  <nav aria-label="Chat history">
+    <select aria-label="Previous chats" value={active} disabled={busy}
+      onchange={(event) => openChat(event.currentTarget.value)}>
+      <option value="">New chat</option>
+      {#each guest?.chats ?? [] as item (item.id)}
+        <option value={item.id}>{item.title}</option>
+      {/each}
+    </select>
+    <button disabled={busy || !active} onclick={() => openChat("")}>New chat</button>
+    <button disabled={busy || !guest} onclick={reset}>Reset</button>
+  </nav>
   <section role="log" aria-label="Chat" bind:this={log}>
     {#each chat.messages as message (message.id)}
       <article class={{ mine: message.role === "user" }}>
@@ -71,21 +148,24 @@
     {#if chat.status === "submitted"}<p>Thinking…</p>{/if}
   </section>
   {#if connection === "Disconnected"}
-    <p role="alert">Connection lost. <a href="/">Start a new chat</a></p>
+    <p role="alert">Connection lost. <button onclick={() => openChat(active)}>Reconnect</button></p>
   {:else if chat.error}
     <p role="alert">Couldn’t get a reply. Please try again.</p>
   {/if}
   <form onsubmit={send}>
     <input aria-label="Message" placeholder="Message BookingAgent" bind:value={draft} />
-    <button disabled={busy || !draft.trim() || connection !== "Connected"}>Send</button>
+    <button disabled={busy || !draft.trim() || connection === "Disconnected"}>Send</button>
   </form>
 </main>
 
 <style>
   :global(body) { margin: 0; color: #222; font: 16px/1.5 system-ui, sans-serif; }
   main { max-width: 42rem; margin: auto; padding: 1rem; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; }
-  header, form { display: flex; align-items: center; gap: .6rem; }
+  header, nav, form { display: flex; align-items: center; gap: .6rem; }
   header { justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid #ddd; }
+  nav { margin-top: .8rem; }
+  nav button, select { background: white; color: #222; font: inherit; font-size: .9rem; border: 1px solid #ccc; border-radius: .6rem; padding: .45rem; }
+  select { min-width: 0; flex: 1; }
   h1 { font-size: 1.15rem; margin: 0; }
   small, section > p { color: #666; }
   .activity { display: block; margin: .2rem 0; }

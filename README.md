@@ -2,13 +2,16 @@
 
 Try asking “What units do you have?”
 The Svelte UI streams replies over a WebSocket to one BookingAgent per
-page load. Refresh to start a new conversation.
+chat. The first message creates a guest ID in local storage. Use the chat
+menu to reopen conversations or **New chat** to start another as the same guest.
+Refresh reopens the most recently created chat.
 
 ## Demo bookings
 
 Ask “Which units fit three guests next weekend?” and confirm the dates and unit to book.
-All chats share one SQLite calendar per environment. Refreshing resets the conversation
-but keeps reservations. Dates use UTC and checkout day is free for another arrival.
+All chats share one SQLite calendar per environment. Try “What did I book?” in a new chat.
+**Reset** forgets the guest ID and chat list in this browser. It does not delete
+server transcripts or cancel reservations. Dates use UTC and checkout day is free for another arrival.
 
 The assistant asks for confirmation in chat. Anyone with access can create demo
 reservations. There are no accounts, payments or cancellations yet.
