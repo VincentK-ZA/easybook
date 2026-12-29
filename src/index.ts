@@ -1,4 +1,3 @@
-import { email } from "./email.ts";
 import { booking } from "./booking-calendar.ts";
 import { requestBooking } from "./booking-workflow.ts";
 import { z } from "zod";
@@ -64,13 +63,7 @@ function chatId(route: URLPattern, request: Request) {
 }
 
 async function bookings(request: Request, ctx: ExecutionContext, path: string) {
-  const code = request.headers.get("X-Easybook-Review");
-  const guest =
-    path.startsWith("/host/") && code !== null
-      ? /^[a-f0-9]{32}$/.test(code)
-        ? "email-" + code
-        : undefined
-      : guestId(request.headers);
+  const guest = guestId(request.headers);
   if (!guest) return new Response("Invalid guest", { status: 400 });
   const calendar = ctx.exports.BookingCalendar.getByName("easybook");
   const json = (body: unknown, status = 200) =>
@@ -121,7 +114,6 @@ async function bookings(request: Request, ctx: ExecutionContext, path: string) {
 }
 
 export default {
-  email,
   fetch(request, _env, ctx) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/bookings") || path.startsWith("/host/bookings"))

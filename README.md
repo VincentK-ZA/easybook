@@ -39,33 +39,6 @@ inventory and the workflow coordinates the steps in [BookingWorkflow](src/bookin
    The booking ID deduplicates the operation on workflow retries. This runs
    even if the guest has disconnected and uses additional model calls.
 
-## Email demo
-
-Cloudflare offers [workers.dev email](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#receive-email-on-workersdev)
-(beta). After deploying, open the easybook Worker in the Cloudflare
-dashboard and enable its workers.dev email address. The demo address is
-`easybook@vincent-v-kruger.workers.dev`. No custom domain or MX changes
-are needed. Incoming messages can consume AI credits.
-
-The pinned cf 1.4.0 types only accept a boolean for `workersDev`. Recheck
-the dashboard after each deploy because deployment can reset the address
-until the CLI supports `workersDev: { url: true, email: true }`.
-
-1. Email “Which units fit three guests next weekend?” in the plain-text body.
-   Include a text part, keep the email under 512 KB and the request under
-   8,000 characters. The agent ignores attachments and the subject as input.
-2. Reply above quoted text from the same address, keeping the Easybook
-   subject tag. Explicitly confirm a stay to request a hold.
-3. Open `/host` and paste the private code from the reply footer within
-   five minutes. Anyone with this code can review and decide that thread’s
-   requests. Keep the thread private. Clear the field to return to browser bookings.
-4. Reply “What’s my booking status?” to check the decision. The Worker uses
-   [message.reply](https://developers.cloudflare.com/changelog/post/2025-03-12-reply-limits/)
-   once per inbound email. Workflow completion does not send unsolicited mail.
-
-Each thread gets its own BookingAgent session and guest identity, separate
-from browser chats. All channels share inventory and the booking workflow.
-
 ## Run locally
 
 Use Node.js 24, pnpm and a Cloudflare account with Workers AI access.
