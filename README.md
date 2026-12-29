@@ -135,6 +135,9 @@ Anyone who can message it can consume AI credits and reserve demo inventory.
    in text. Use **Approve** or **Decline** in the same private chat to play
    the demo host. Wait five minutes without deciding to test expiry.
 
+Send `/new` to clear the bot’s conversation context in your private chat.
+Existing bookings, pending review buttons and messages visible in Telegram stay intact.
+
 Each Telegram chat has its own guest and BookingAgent history. The shared
 calendar and Workflow handle holds and send the final status directly to
 Telegram. Browser Host review only sees the browser guest. Groups, bots and

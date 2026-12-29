@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { webhook, bookingUpdate, sendReply } from "../src/telegram.ts";
+import {
+  webhook,
+  bookingUpdate,
+  sendReply,
+  telegramAnswer,
+} from "../src/telegram.ts";
 
 const env = { TELEGRAM_BOT_TOKEN: "fake" };
 const secret = createHash("sha256")
@@ -115,4 +120,20 @@ test("Telegram formats inline Markdown and retries rejected formatting", async (
     },
     { chat_id: "42", text: answer },
   ]);
+});
+
+test("/new resets context without sending the command to the model", async () => {
+  let history = ["old message"];
+  const answer = (text) =>
+    telegramAnswer(
+      text,
+      async () => {
+        history = [];
+      },
+      async () => history.join(" "),
+    );
+  assert.match(await answer("/start"), /\/new/);
+  assert.equal(await answer("hello"), "old message");
+  assert.match(await answer("/new"), /bookings are unchanged/);
+  assert.equal(await answer("hello"), "");
 });

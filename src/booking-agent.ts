@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { sendReply } from "./telegram.ts";
+import { sendReply, telegramAnswer } from "./telegram.ts";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
 import { WebSockets } from "agents/websockets";
@@ -116,9 +116,11 @@ export class BookingAgent extends DurableObject<Env> {
       if (cached === "") return;
       const answer =
         cached ??
-        (text === "/start"
-          ? "Welcome to **Easybook**! Tell me your dates and guest count. You can also ask what units are available."
-          : await this.reply(text));
+        (await telegramAnswer(
+          text,
+          () => this.harness.session().reset(),
+          () => this.reply(text),
+        ));
       await this.ctx.storage.put(key, answer);
       await sendReply(
         this.env,

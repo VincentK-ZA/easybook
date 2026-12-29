@@ -24,6 +24,22 @@ function escapeMarkdown(text: string) {
   return text.replace(/[\\_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
 }
 
+export async function telegramAnswer(
+  text: string,
+  reset: () => Promise<void>,
+  reply: () => Promise<string>,
+) {
+  switch (text.trim()) {
+    case "/new":
+      await reset();
+      return "Started a fresh conversation. Your bookings are unchanged. What dates are you looking at?";
+    case "/start":
+      return "Welcome to **Easybook**! Tell me your dates and guest count. You can also ask what units are available. Send /new to start a fresh conversation.";
+    default:
+      return reply();
+  }
+}
+
 export function sendReply(env: Env, chatId: string, answer: string) {
   const plain = Array.from(answer || "Please try again.")
     .slice(0, 4096)
