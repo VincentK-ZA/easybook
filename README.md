@@ -138,6 +138,10 @@ Anyone who can message it can consume AI credits and reserve demo inventory.
 Each Telegram chat has its own guest and BookingAgent history. The shared
 calendar and Workflow handle holds and send the final status directly to
 Telegram. Browser Host review only sees the browser guest. Groups, bots and
-non-text messages are ignored. Disable Worker tracing before enabling the bot
-because Telegram API paths include the token. Run `node --test scripts/telegram.test.mjs` for
-offline checks with mocked Telegram and Cloudflare services.
+non-text messages are ignored. Run `node --test scripts/telegram.test.mjs`
+for offline checks with mocked Telegram and Cloudflare services.
+
+**Tracing and Telegram credentials** — The demo keeps tracing enabled.
+Telegram includes the bot token in outbound URL paths, so traces may contain
+the token even with query string redaction enabled. Restrict trace access
+and redact URLs before sharing screenshots or exports.
