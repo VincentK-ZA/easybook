@@ -243,4 +243,378 @@ title: "Check AI app requirements"
 
     I’ll check the branch, revert just the two email commits, then run typecheck and build. I’ll also look at which other channels would fit the existing agent.
 
+*5 tool calls*
+
+## Assistant · 2026-12-29T19:26:44.658Z
+
+    Reverted both email commits in `a8926e0`. Typecheck and build pass. The revert hasn't been pushed yet.
+
+    ### Alternative communication channels
+
+    | Channel | Difficulty | Learning value |
+    |---|---|---|
+    | **Telegram** | Easy | Webhooks, bot integration, proactive notifications |
+    | **Browser voice** | Medium | Speech-to-text, text-to-speech, realtime AI |
+    | **Discord** | Easy–Medium | Bot interactions, event-driven architecture |
+    | **WhatsApp** | Medium | Business messaging APIs and webhooks |
+    | **SMS via Twilio** | Medium | Telephony integration |
+
+    ### My recommendation — Telegram
+
+    [Telegram's Bot API](https://core.telegram.org/bots/api) fits our existing architecture particularly well.
+
+    - No custom domain required.
+    - Uses our existing Worker endpoint.
+    - Persistent conversation memory per Telegram user.
+    - Same BookingAgent, tools and booking workflow.
+    - Proactive notifications when the host approves or declines.
+    - Native interactive buttons for booking confirmation.
+
+    ### Alternatively — Voice
+
+    If we're optimising specifically for the Cloudflare assignment, I'd seriously consider **voice using Workers AI and Cloudflare Realtime**.
+
+    It would demonstrate another set of Cloudflare capabilities and explicitly matches the assignment's suggested technologies.
+
+    **Telegram for learning multi-channel architecture. Voice for showcasing Cloudflare.**
+
+## User · 2026-12-29T19:27:42.716Z
+
+    yeah let's do telegram
+
+## Assistant · 2026-12-29T19:27:46.737Z
+
+    I’ll use the Cloudflare, cf-cli, and Agents SDK skills to wire Telegram into BookingAgent, including host review and booking updates. I’ll check what we can test before connecting a real bot.
+
+*6 tool calls*
+
+## Assistant · 2026-12-29T19:28:26.126Z
+
+    I’ll keep Telegram bookings in private chats. Once a hold starts, the bot will show Approve and Decline buttons for the demo host role. The workflow will send the final status directly to that chat, including when a hold expires.
+
+*3 tool calls*
+
+## Assistant · 2026-12-29T19:29:15.004Z
+
+    The webhook and booking buttons pass typecheck. I’ll test that invalid requests and group messages can’t reach the agent, and that a guest can only act on their own holds. Telegram puts the bot token in outgoing API URLs, so I’ll also disable request tracing to keep it out of traces.
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T19:30:01.881Z
+
+    Telegram is implemented locally. 🤖
+
+    - Private conversations with the existing BookingAgent.
+    - Persistent memory per Telegram user.
+    - Shared booking calendar and workflow.
+    - Interactive **Approve** and **Decline** buttons.
+    - Automatic booking confirmation, decline and expiry notifications.
+
+    Typecheck, build and both offline Telegram tests pass. I've also disabled Worker tracing to protect the bot token.
+
+    ### Let's connect the bot
+
+    1. Open [@BotFather](https://t.me/BotFather) in Telegram.
+    2. Send `/newbot`.
+    3. Choose a name and username.
+    4. Save the resulting token in `.dev.vars` in the project root:
+
+    ```env
+    TELEGRAM_BOT_TOKEN=your-token-here
+    ```
+
+    That file is already ignored by Git. Don't paste the token into this chat.
+
+    Let me know when that's done and we can connect the webhook, deploy and test it together.
+
+    The changes are currently uncommitted, and no live Telegram connection has been made.
+
+## User · 2026-12-29T19:32:35.053Z
+
+    the token is added
+
+## Assistant · 2026-12-29T19:32:37.962Z
+
+    I’ll validate the token with Telegram, check the deployment target, and connect the webhook once the Worker is ready. I’ll keep the token out of logs and Git.
+
+*6 tool calls*
+
+## Assistant · 2026-12-29T19:33:47.736Z
+
+    Telegram confirmed the token belongs to @EasyBookCFBot, and the Worker is deployed with the token stored as a Cloudflare secret. I’ll register the webhook and check that the live endpoint rejects unauthenticated requests.
+
+*6 tool calls*
+
+## Assistant · 2026-12-29T19:34:48.552Z
+
+    🟢 **EasyBook is live on Telegram!**
+
+    [Open @EasyBookCFBot](https://t.me/EasyBookCFBot)
+
+    Send `/start`, then try:
+
+    > I'd like to book accommodation for three people next weekend.
+
+    - ✅ Worker deployed
+    - ✅ Bot token securely stored in Cloudflare
+    - ✅ Webhook registered and verified
+    - ✅ No Telegram delivery errors
+    - ✅ Live booking agent responding
+
+    The remaining test is an actual Telegram conversation, including the approval buttons.
+
+    The Telegram changes are deployed but still uncommitted locally.
+
+## User · 2026-12-29T19:39:47.739Z
+
+    okay, did a quick test and it works
+
+    buildSystemPrompt is already a function, that function should handle the telegram adjustments. while we are there, the agent is too defensive in terms of confirming a confirmation.
+    it said both units are available, which would I like, and that it'll place a five minute hold for host review. I then replied with family cottage please. Then it said Please confirm: request the family cottage for ...
+
+## Assistant · 2026-12-29T19:39:51.047Z
+
+    I’ll move the Telegram guidance into `buildSystemPrompt` and update the booking rule so “Family Cottage please” counts as confirmation when the stay and hold are already clear.
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T19:40:15.067Z
+
+    Updated both the system prompt and the `requestBooking` tool description.
+
+    The expected conversation is now:
+
+    **Agent:** Both units are available for those dates. Which would you like me to hold for five minutes while the host reviews your request?
+
+    **Guest:** Family Cottage please.
+
+    **Agent:** I've requested the Family Cottage. It's awaiting host approval.
+
+    A clear selection counts as confirmation. The agent should only seek clarification when the choice is ambiguous or the booking details change.
+
+    I've also moved all Telegram-specific prompt instructions into `buildSystemPrompt()`.
+
+    Typecheck, build and Telegram tests pass. Changes are local and haven't been deployed yet.
+
+## User · 2026-12-29T19:44:15.793Z
+
+    lets strip the instructions around tools etc from the system prompt, and see how it performs with just the tool descriptions.
+
+    also, on the tools, I want to allow check availability without the number of guests being known
+
+## Assistant · 2026-12-29T19:44:18.833Z
+
+    I’ll move the booking guidance into the tool descriptions, make guest count optional for availability searches, and test how the agent handles a dates-only request.
+
+*5 tool calls*
+
+## Assistant · 2026-12-29T19:44:59.042Z
+
+    With dates alone, the agent returned both units and their capacities without asking for a headcount. I’ll check that it filters for three guests and that the booking API still rejects a hold without a guest count.
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T19:45:13.479Z
+
+    Done. The system prompt now contains only the assistant's identity, current date, brevity and Telegram-specific presentation guidance. Tool behaviour is defined in the tool descriptions.
+
+    Guest count is now optional for availability checks and remains mandatory for booking requests.
+
+    **Tested against the actual LLM locally:**
+
+    | Request | Result |
+    |---|---|
+    | Availability with dates only | Both units and their capacities |
+    | Availability for three guests | Family Cottage only |
+    | Booking without guest count | Rejected |
+
+    Typecheck, build and Telegram tests pass.
+
+    Changes are local, awaiting deployment.
+
+## User · 2026-12-29T19:46:18.265Z
+
+    let's commit the main telegram logic in a separate clean commit, except cloudflare config for now (still want to get to that)
+
+## Assistant · 2026-12-29T19:46:21.614Z
+
+    I’ll stage the Telegram integration separately, keep the prompt and availability changes out of it, and leave `cloudflare.config.ts` untouched. I’ll test the staged version before committing.
+
+*2 tool calls*
+
+## User · 2026-12-29T19:46:34.523Z
+
+    no need to test
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T19:47:00.666Z
+
+    Committed `c1b0092` — Add Telegram chat, inline host review and booking notifications.
+
+    Left uncommitted:
+    - Cloudflare configuration and tracing changes
+    - System prompt simplification
+    - Tool description updates
+    - Optional guest count for availability
+
+    Skipped tests and prompt export for this clean commit. Nothing pushed.
+
+## User · 2026-12-29T19:48:46.254Z
+
+    okay lets commit this tool and system prompt changes, so everything except cloudflare config ts
+
+## Assistant · 2026-12-29T19:48:49.149Z
+
+    I’ll check the remaining diff and commit everything except `cloudflare.config.ts`, keeping the prompt export out as before.
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T19:49:01.052Z
+
+    Committed `510f4cb` — Move booking guidance into tool descriptions and allow dates-only availability searches.
+
+    Only `cloudflare.config.ts` remains uncommitted. Nothing pushed.
+
+## User · 2026-12-29T19:50:02.229Z
+
+    lets do some logging and other observability improvements.
+
+    firstly, I dont see any log messages in dev when I send a browser chat message, nor when the model does tool calls or replies
+
+## Assistant · 2026-12-29T19:50:05.676Z
+
+    I’ll trace the browser chat through the Agents SDK and add logs for incoming messages, tool calls, and replies. I’ll use the Cloudflare, cf-cli, and Agents SDK skills and verify the output in `pnpm dev`.
+
+*7 tool calls*
+
+## Assistant · 2026-12-29T19:50:35.771Z
+
+    Browser messages go through `ThinkChat` over WebSockets, so logging inside `BookingAgent.reply()` would miss them. I’ll use the shared harness hooks and keep message text and tool payloads local to development. Production logs will include event names, IDs, and outcomes.
+
+*5 tool calls*
+
+## Assistant · 2026-12-29T19:51:28.321Z
+
+    Added structured logging to the shared `ThinkHarness` hooks.
+
+    You'll now see these events in your `pnpm dev` terminal:
+
+    | Event | Details |
+    |---|---|
+    | `chat.message` | Incoming user message |
+    | `tool.call` | Tool name and arguments |
+    | `tool.result` | Tool output and success status |
+    | `chat.reply` | Completed assistant response |
+    | `chat.continue` | Background continuation |
+    | `chat.error` | Execution error |
+    | `chat.unanswered` | Incomplete response |
+
+    Every event includes a channel (`web`, `telegram`, or `api`) and an `operationId` for correlation.
+
+    **Development** includes message content and tool payloads. **Production** omits those payloads for privacy.
+
+    Verified using a real WebSocket conversation against the development server. All four expected conversation events appeared. Typecheck and build pass.
+
+    Changes remain uncommitted.
+
+## User · 2026-12-29T19:54:13.599Z
+
+    okay, can commit that, and then lets chat about the cloudflare config. why tracing was disabled, can we not just exclude telegram's bot token?
+
+## Assistant · 2026-12-29T19:54:16.553Z
+
+    I’ll commit the logging changes separately, then check whether Cloudflare can redact the Telegram token from outbound traces while keeping the rest of tracing enabled.
+
+*8 tool calls*
+
+## Assistant · 2026-12-29T19:55:23.388Z
+
+    Committed `dbf9ba2` — Log chat turns and tool calls with development-only payloads.
+
+    ### Why I disabled tracing
+
+    Telegram requires its bot token in the URL path for every API request.
+
+    ```text
+    https://api.telegram.org/bot<TOKEN>/sendMessage
+    ```
+
+    Cloudflare automatically captures these attributes for outbound `fetch()` calls:
+
+    - `url.full`
+    - `url.path`
+    - `url.query`
+
+    Our existing `redactQueryString: true` only protects query parameters. The Telegram token is in the path.
+
+    [Cloudflare trace attributes](https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/) · [Redaction configuration](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+
+    Unfortunately, I couldn't find a supported configuration option to selectively redact URL paths or exclude individual fetch calls from automatic tracing.
+
+    ### What are our options?
+
+    | Approach | Tracing | Complexity |
+    |---|---|---|
+    | Keep tracing disabled, use structured logs | Disabled | Low |
+    | Separate Telegram sender Worker with tracing disabled | Enabled for Easybook | Medium |
+    | Custom OpenTelemetry instrumentation with redaction | Customisable | High |
+
+    **I'd favour the separate Worker approach** if we want to retain native Cloudflare tracing.
+
+    ```text
+    Easybook Worker (tracing ON)
+        ├── BookingAgent
+        ├── BookingCalendar
+        ├── BookingWorkflow
+        └── Service Binding
+               └── Telegram Worker (tracing OFF)
+                      └── Telegram API
+    ```
+
+    It would also give us an opportunity to learn about Cloudflare Service Bindings and isolate the bot credential. We'd need to verify trace propagation across that boundary before relying on it.
+
+    That said, it adds infrastructure to an intentionally small example.
+
+    I've left `cloudflare.config.ts` uncommitted. **The committed configuration still enables tracing**, so we should resolve this before pushing.
+
+## User · 2026-12-29T19:57:52.878Z
+
+    it's a demo, and it's something to raise and discuss should I get an interview opportunity.
+    I'd say we just keep tracing on.
+
+## Assistant · 2026-12-29T19:57:56.745Z
+
+    I’ll restore the committed tracing settings locally and leave the live Worker unchanged. I’ll also check the README for any conflicting setup instructions.
+
 *4 tool calls*
+
+## Assistant · 2026-12-29T19:58:21.394Z
+
+    Restored tracing at 100% sampling and documented the Telegram token exposure risk in the README.
+
+    It's a useful interview discussion point around observability, credential isolation and production hardening.
+
+    Only the README remains uncommitted. Tracing will be active on the next deployment.
+
+## User · 2026-12-29T19:58:38.906Z
+
+    commit and push it all
+
+## Assistant · 2026-12-29T19:58:42.072Z
+
+    I’ll run the required checks, commit the README, push all five commits to `main`, and verify the deployment. Tracing will be enabled as requested.
+
+*6 tool calls*
+
+## Assistant · 2026-12-29T19:59:57.203Z
+
+    All five commits pushed to `main`. Working tree is clean.
+
+    - ✅ Typecheck and build passed
+    - ✅ Telegram tests passed
+    - ✅ Cloudflare deployment succeeded
+    - ✅ Live chat smoke test passed
+    - ✅ Tracing enabled
+
+    [Deployment logs](https://github.com/VincentK-ZA/easybook/actions/runs/52601971268) · [Live demo](https://easybook.vincent-v-kruger.workers.dev/) · [Telegram bot](https://t.me/EasyBookCFBot)

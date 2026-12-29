@@ -1,3 +1,4 @@
+import MarkdownIt from "markdown-it";
 import { z } from "zod";
 import type { Env } from "./booking-agent.ts";
 import type { Booking } from "./booking.ts";
@@ -17,11 +18,61 @@ const update = z.object({
     .optional(),
 });
 
-export async function telegram(
+const markdown = new MarkdownIt().disable("image");
+
+function escapeMarkdown(text: string) {
+  return text.replace(/[\\_*[\]()~`>#+\-=|{}.!]/g, "\\$&");
+}
+
+export function sendReply(env: Env, chatId: string, answer: string) {
+  const plain = Array.from(answer || "Please try again.")
+    .slice(0, 4096)
+    .join("");
+  const tokens = markdown.parseInline(plain, {})[0].children ?? [];
+  const links: string[] = [];
+  const text = tokens
+    .map((token) => {
+      switch (token.type) {
+        case "strong_open":
+        case "strong_close":
+          return "*";
+        case "em_open":
+        case "em_close":
+          return "_";
+        case "s_open":
+        case "s_close":
+          return "~";
+        case "softbreak":
+        case "hardbreak":
+          return "\n";
+        case "code_inline":
+          return "`" + token.content.replace(/[\\`]/g, "\\$&") + "`";
+        case "link_open":
+          links.push(
+            String(token.attrGet("href") ?? "").replace(/[\\)]/g, "\\$&"),
+          );
+          return "[";
+        case "link_close":
+          return "](" + links.pop() + ")";
+        default:
+          return escapeMarkdown(token.content);
+      }
+    })
+    .join("");
+  return telegram(
+    env,
+    "sendMessage",
+    { chat_id: chatId, text, parse_mode: "MarkdownV2" },
+    plain,
+  );
+}
+
+async function telegram(
   env: Env,
   method: "sendMessage" | "answerCallbackQuery",
   body: object,
-) {
+  plain?: string,
+): Promise<void> {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("Telegram is disabled");
   const response = await fetch(
@@ -35,28 +86,41 @@ export async function telegram(
   ).catch(() => {
     throw new Error("Telegram connection failed");
   });
+  if (response.status === 400 && plain) {
+    const { parse_mode, ...rest } = body as { parse_mode: string };
+    return telegram(env, method, { ...rest, text: plain });
+  }
   if (!response.ok)
     throw new Error(`Telegram ${method} failed (${response.status})`);
 }
 
 export function bookingUpdate(env: Env, chatId: string, row: Booking) {
   const pending = row.status === "pending";
-  return telegram(env, "sendMessage", {
-    chat_id: chatId,
-    text:
-      `${row.name} · ${row.checkIn} to ${row.checkOut} · ${row.guests} guest(s)\nBooking ${row.id} is ${row.status}.` +
-      (pending ? "\nDemo host review — decide within five minutes." : ""),
-    reply_markup: pending
-      ? {
-          inline_keyboard: [
-            [
-              { text: "Approve", callback_data: "approve:" + row.id },
-              { text: "Decline", callback_data: "decline:" + row.id },
+  const details = ` · ${row.checkIn} to ${row.checkOut} · ${row.guests} guest(s)\nBooking `;
+  const note = pending
+    ? "\nDemo host review — decide within five minutes."
+    : "";
+  const plain = `${row.name}${details}${row.id} is ${row.status}.${note}`;
+  return telegram(
+    env,
+    "sendMessage",
+    {
+      chat_id: chatId,
+      parse_mode: "MarkdownV2",
+      text: `*${escapeMarkdown(row.name)}*${escapeMarkdown(details)}\`${row.id}\` is *${row.status}*${escapeMarkdown("." + note)}`,
+      reply_markup: pending
+        ? {
+            inline_keyboard: [
+              [
+                { text: "Approve", callback_data: "approve:" + row.id },
+                { text: "Decline", callback_data: "decline:" + row.id },
+              ],
             ],
-          ],
-        }
-      : undefined,
-  });
+          }
+        : undefined,
+    },
+    plain,
+  );
 }
 
 export async function webhook(

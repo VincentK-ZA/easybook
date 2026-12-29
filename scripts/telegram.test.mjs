@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { webhook, bookingUpdate } from "../src/telegram.ts";
+import { webhook, bookingUpdate, sendReply } from "../src/telegram.ts";
 
 const env = { TELEGRAM_BOT_TOKEN: "fake" };
 const secret = createHash("sha256")
@@ -97,4 +97,22 @@ test("buttons scope decisions to the guest and only accepted decisions wake the 
   await bookingUpdate(env, "42", { ...row, status: "confirmed" });
   assert.match(sent.at(-1).text, /confirmed/);
   assert.equal(sent.at(-1).reply_markup, undefined);
+});
+
+test("Telegram formats inline Markdown and retries rejected formatting", async (t) => {
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    sent.push(JSON.parse(opts.body));
+    return new Response("{}", { status: sent.length === 1 ? 400 : 200 });
+  });
+  const answer = "**Studio** (2 guests)\n_2027-01-10_!";
+  await sendReply(env, "42", answer);
+  assert.deepEqual(sent, [
+    {
+      chat_id: "42",
+      parse_mode: "MarkdownV2",
+      text: "*Studio* \\(2 guests\\)\n_2027\\-01\\-10_\\!",
+    },
+    { chat_id: "42", text: answer },
+  ]);
 });
