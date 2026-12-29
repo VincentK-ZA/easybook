@@ -11,7 +11,11 @@ export type Env = { AI: Ai };
 export class BookingAgent extends DurableObject<Env> {
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
-    system: buildSystemPrompt(),
+    system:
+      buildSystemPrompt() +
+      (this.ctx.id.name?.startsWith("email-")
+        ? " Reply in plain text. The guest can paste the private code in the email footer into Host review. Ask them to reply for status updates."
+        : ""),
     tools: bookingTools(this.ctx, this.ctx.id.name!),
     hooks: {
       beforeTurn: ({ operationId, step, system }) => {

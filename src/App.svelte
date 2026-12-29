@@ -30,28 +30,41 @@
   let notice = $state("");
   let deciding = $state(false);
 
-  async function refreshQueue() {
+  let reviewCode = $state("");
+  const reviewHeaders = $derived<Record<string, string>>(
+    reviewCode ? { "X-Easybook-Review": reviewCode } : {}
+  );
+
+  async function refreshQueue(signal: AbortSignal) {
     try {
-      const response = await fetch("/host/bookings?status=pending");
+      const response = await fetch("/host/bookings?status=pending", { headers: reviewHeaders, signal });
       if (!response.ok) throw new Error();
       queue = await response.json();
     } catch {
-      notice = "Could not refresh bookings.";
+      if (!signal.aborted) notice = "Could not refresh bookings.";
     }
   }
 
   $effect(() => {
-    if (!host || !guest) return;
-    void refreshQueue();
-    const timer = setInterval(refreshQueue, 2500);
-    return () => clearInterval(timer);
+    if (!host) return;
+    queue = [];
+    notice = "";
+    if (reviewCode ? !/^[a-f0-9]{32}$/.test(reviewCode) : !guest) return;
+    const controller = new AbortController();
+    const refresh = () => refreshQueue(controller.signal);
+    void refresh();
+    const timer = setInterval(refresh, 2500);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
   });
 
   async function decide(id: string, decision: "approve" | "decline") {
     deciding = true;
     try {
       const result = await fetch(`/host/bookings/${id}/decision`, {
-        method: "POST", headers: {"Content-Type":"application/json"},
+        method: "POST", headers: {...reviewHeaders, "Content-Type":"application/json"},
         body: JSON.stringify({decision})
       });
       if (!result.ok) throw new Error();
@@ -59,7 +72,6 @@
       queue = queue.filter(row => row.id !== id);
     } catch {
       notice = "Decision could not be submitted. Check the current booking status.";
-      await refreshQueue();
     } finally {
       deciding = false;
     }
@@ -179,7 +191,8 @@
 <main>
   {#if host}
     <header><h1>Host review</h1><a href="/">Guest chat</a></header>
-    <p>Demo inbox · Only requests from this browser’s guest appear here.</p>
+    <p>Leave the code blank to review this browser’s bookings.</p>
+    <label>Email demo code <input type="password" autocomplete="off" disabled={deciding} bind:value={reviewCode} /></label>
     <small role="status">{notice}</small>
     <section aria-label="Pending requests">
       {#each queue as row (row.id)}

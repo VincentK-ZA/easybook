@@ -1,0 +1,122 @@
+---
+title: "Check AI app requirements"
+---
+
+# EasyBook conversation
+
+## User · 2026-12-29T18:22:47.050Z
+
+    > We plan to fast track candidates who complete an assignment to build a type of AI-powered application on Cloudflare. An AI-powered application should include the following components:
+    > LLM (recommend using Llama 3.3 on Workers AI), or an external LLM of your choice
+    > Workflow / coordination (recommend using Workflows, Workers or Durable Objects)
+    > User input via chat or voice (recommend using Pages or Realtime)
+    > Memory or state
+
+    do you think we check all these boxes at the moment?
+
+## Assistant · 2026-12-29T18:22:50.116Z
+
+    I’ll check the chat, Worker, and BookingAgent against the four requirements and flag anything that still needs a live test.
+
+*2 tool calls*
+
+## Assistant · 2026-12-29T18:23:03.837Z
+
+    **Yes, we check all four boxes.** I think Easybook is already a strong fit for this assignment.
+
+    | Requirement | Easybook implementation | Status |
+    |---|---|---|
+    | LLM | `openai/gpt-6-luna` through Cloudflare's AI binding, with tool calling | ✅ |
+    | Workflow / coordination | Cloudflare Workflows, Workers, Durable Objects and Agents SDK | ✅ |
+    | User input | Svelte chat with real-time WebSocket communication | ✅ |
+    | Memory or state | Persistent conversation history and SQLite-backed booking state in Durable Objects | ✅ |
+
+    ### Where we go beyond the requirements
+
+    - **Agentic behaviour** — The LLM can use tools to interact with the booking system.
+    - **Human-in-the-loop** — A host can approve or decline booking requests.
+    - **Durable execution** — A Workflow holds a unit, waits for a decision, handles timeouts and resolves the booking.
+    - **Proactive communication** — The Workflow can wake the agent to notify the guest when a booking is resolved.
+    - **Conversation continuity** — Guests can return to previous conversations.
+
+    ### What I'd prioritise before submitting
+
+    1. A polished README with an architecture diagram explaining the Cloudflare services.
+    2. A publicly accessible deployment.
+    3. A short demo showing the complete guest-to-host booking lifecycle.
+    4. An end-to-end test of the deployed application.
+
+    I wouldn't switch to Llama 3.3 purely for the assignment. Their wording explicitly allows other LLMs.
+
+    **My assessment is that the architecture already exceeds the brief.** I'd focus on reliability, presentation and making the Cloudflare integration obvious to whoever reviews it.
+
+    I've verified this against the current source code and configuration, although I haven't tested the live deployment in this review.
+
+## User · 2026-12-29T18:26:29.168Z
+
+    I'd like to add one more thing, as learning for me, is another communication channel, email (if that's easiest?)
+
+    So same agent, same booking system, but you can email some address, and get email responses from the agent back
+
+## Assistant · 2026-12-29T18:26:32.940Z
+
+    I’ll use the Cloudflare, cf-cli, Agents SDK, and email service skills to check how incoming mail and replies can fit the existing booking flow.
+
+*7 tool calls*
+
+## Assistant · 2026-12-29T18:27:11.443Z
+
+    The host page only shows bookings tied to the browser’s guest cookie. I’ll give email guests a private code they can use in Host review, so they can try the full demo without exposing anyone else’s bookings. Cloudflare’s reply API supports one reply per incoming message, so guests can email again for a status update.
+
+*4 tool calls*
+
+## Assistant · 2026-12-29T18:27:54.959Z
+
+    The email handler now calls the existing BookingAgent and uses the shared calendar. I’ll test the reply format, thread continuity, and automatic-reply filtering locally with a simulated inbox.
+
+*3 tool calls*
+
+## Assistant · 2026-12-29T18:28:27.253Z
+
+    Implemented email as a second communication channel using **Cloudflare Email Routing**.
+
+    Both channels use the same booking system.
+
+    ```text
+    Svelte Chat ──┐
+                  ├── BookingAgent ── BookingCalendar
+    Email ────────┘         │
+                      BookingWorkflow
+    ```
+
+    ### How it works
+
+    - Email an address such as `book@yourdomain.com`.
+    - The AI responds directly by email.
+    - Reply to continue the conversation with persistent memory.
+    - Request a booking using the existing tools and workflow.
+    - Use the private code in the email footer to approve or decline it through Host review.
+
+    Email conversations have their own guest identity and share inventory with web guests.
+
+    ### What's left
+
+    We need to deploy the updated Worker and configure an email address in Cloudflare Email Routing.
+
+    For now, guests can reply to check booking status. Proactive email notifications would require outbound email sending configuration.
+
+    **Verification:** Typecheck, build and simulated email reply tests passed. Live email delivery remains untested.
+
+    I've also documented the setup in `README.md`.
+
+    Which domain would you like to use for the email address?
+
+## User · 2026-12-29T18:35:29.406Z
+
+    okay lets commit this, but keep iterating. do I need a custom domain for this email demo? or is there one from cloudflare we can use?
+
+## Assistant · 2026-12-29T18:35:32.859Z
+
+    I’ll commit the email changes and check Cloudflare’s current options for a demo inbox and local testing.
+
+*2 tool calls*
