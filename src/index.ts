@@ -1,3 +1,4 @@
+import { webhook } from "./telegram.ts";
 import { booking } from "./booking-calendar.ts";
 import { requestBooking } from "./booking-workflow.ts";
 import { z } from "zod";
@@ -114,8 +115,10 @@ async function bookings(request: Request, ctx: ExecutionContext, path: string) {
 }
 
 export default {
-  fetch(request, _env, ctx) {
+  fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path === "/telegram" && request.method === "POST")
+      return webhook(request, env, ctx);
     if (path.startsWith("/bookings") || path.startsWith("/host/bookings"))
       return bookings(request, ctx, path);
     if (request.method === "POST" && path === "/chats")

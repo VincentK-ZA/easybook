@@ -111,3 +111,27 @@ and select **easybook-booking**. Open the instance with that ID to inspect
 the hold, event wait, resolution and optional chat notification.
 The deployment check uses a separate one-shot `POST /chats` request.
 The demo samples 100% of requests and redacts URL query strings.
+
+## Telegram demo
+
+Use a dedicated bot from [BotFather](https://t.me/BotFather) (`/newbot`).
+Anyone who can message it can consume AI credits and reserve demo inventory.
+
+1. Deploy the Worker with the Telegram changes. In Cloudflare, open **Workers
+   & Pages → easybook → Settings → Variables and Secrets**. Add a **Secret**
+   named `TELEGRAM_BOT_TOKEN` containing the BotFather token and deploy it.
+2. Put the same token in the ignored local file `.dev.vars` as
+   `TELEGRAM_BOT_TOKEN=your-token`. Keep it out of chat and Git.
+3. Run `node --env-file=.dev.vars scripts/telegram.mjs` to probe the Easybook
+   endpoint and register the [Telegram webhook](https://core.telegram.org/bots/api#setwebhook).
+   Repeat after rotating the token. The script targets the live demo account.
+4. Open the printed bot link and send `/start`. Ask for a stay, then confirm
+   in text. Use **Approve** or **Decline** in the same private chat to play
+   the demo host. Wait five minutes without deciding to test expiry.
+
+Each Telegram chat has its own guest and BookingAgent history. The shared
+calendar and Workflow handle holds and send the final status directly to
+Telegram. Browser Host review only sees the browser guest. Groups, bots and
+non-text messages are ignored. Disable Worker tracing before enabling the bot
+because Telegram API paths include the token. Run `node --test scripts/telegram.test.mjs` for
+offline checks with mocked Telegram and Cloudflare services.
