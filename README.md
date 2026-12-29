@@ -102,6 +102,12 @@ the build and check that the live demo answers a prompt.
 
 ## Observability
 
+In the `pnpm dev` terminal, follow one `operationId` from `chat.message`
+through `tool.call` and `tool.result` to `chat.reply`. Each tool call and
+its result share a `toolCallId`. The agent logs the completed reply once
+after streaming. Local logs include message text and tool inputs and outputs,
+so use demo data. Production builds omit those payloads from these events.
+
 Open the `easybook` Worker in Cloudflare and select **Observability**.
 Look for WebSocket connections to `/chats/<id>` in logs.
 History loads via `GET /chats/<id>/messages`. Both requests carry the guest ID

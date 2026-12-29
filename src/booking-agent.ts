@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { telegram } from "./telegram.ts";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle } from "agents/lifecycle";
@@ -9,7 +10,24 @@ import { bookingTools } from "./tools/index.ts";
 
 export type Env = { AI: Ai; TELEGRAM_BOT_TOKEN?: string };
 
+function messageText(message: UIMessage) {
+  return message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("");
+}
+
 export class BookingAgent extends DurableObject<Env> {
+  private log(event: string, operationId: string, fields: object = {}) {
+    const name = this.ctx.id.name!;
+    const channel = name.startsWith("telegram-")
+      ? "telegram"
+      : name.includes(":")
+        ? "web"
+        : "api";
+    console.log({ event, channel, operationId, ...fields });
+  }
+
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
     system: buildSystemPrompt(
@@ -17,7 +35,17 @@ export class BookingAgent extends DurableObject<Env> {
     ),
     tools: bookingTools(this.ctx, this.ctx.id.name!),
     hooks: {
-      beforeTurn: ({ operationId, step, system }) => {
+      beforeTurn: ({ operationId, step, system, messages }) => {
+        if (step === 0) {
+          const last = messages.at(-1);
+          if (last?.role === "user") {
+            this.log("chat.message", operationId, {
+              ...(import.meta.env.DEV && { text: messageText(last) }),
+            });
+          } else {
+            this.log("chat.continue", operationId);
+          }
+        }
         const id = /^booking-([a-f0-9]{32})$/.exec(operationId)?.[1];
         if (!id) return;
         return {
@@ -26,6 +54,37 @@ export class BookingAgent extends DurableObject<Env> {
           toolChoice:
             step === 0 ? { type: "tool", toolName: "listBookings" } : "none",
         };
+      },
+      beforeToolCall: ({ operationId, toolName, toolCallId, input }) => {
+        this.log("tool.call", operationId, {
+          toolName,
+          toolCallId,
+          ...(import.meta.env.DEV && { input }),
+        });
+      },
+      afterToolCall: (call) => {
+        this.log("tool.result", call.operationId, {
+          toolName: call.toolName,
+          toolCallId: call.toolCallId,
+          ok: call.ok,
+          ...(import.meta.env.DEV &&
+            (call.ok ? { output: call.output } : { error: call.errorText })),
+        });
+      },
+      onTurnEnd: ({ operationId, status, message }) => {
+        this.log(
+          status === "done" ? "chat.reply" : "chat.unanswered",
+          operationId,
+          {
+            ...(import.meta.env.DEV &&
+              message && { text: messageText(message) }),
+          },
+        );
+      },
+      onError: (error, { operationId }) => {
+        this.log("chat.error", operationId, {
+          error: error instanceof Error ? error.name : "UnknownError",
+        });
       },
     },
   });
@@ -79,9 +138,6 @@ export class BookingAgent extends DurableObject<Env> {
     const answer = result.messages.at(-1);
     if (answer?.role !== "assistant")
       throw new Error("Missing assistant reply");
-    return answer.parts
-      .filter((part) => part.type === "text")
-      .map((part) => part.text)
-      .join("");
+    return messageText(answer);
   }
 }
