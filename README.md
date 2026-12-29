@@ -103,7 +103,7 @@ the build and check that the live demo answers a prompt.
 ## Observability
 
 Open the `easybook` Worker in Cloudflare and select **Observability**.
-Look for WebSocket connections to `/chats/<id>` in logs and traces.
+Look for WebSocket connections to `/chats/<id>` in logs.
 History loads via `GET /chats/<id>/messages`. Both requests carry the guest ID
 in the `easybook_guest` cookie shared with the booking endpoints.
 Search logs for `bookingId`. In the Cloudflare dashboard, open **Workflows**

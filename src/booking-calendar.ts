@@ -2,14 +2,15 @@ import type { Booking } from "./booking.ts";
 import { DurableObject } from "cloudflare:workers";
 import { z } from "zod";
 
-export const stay = z.object({
+const stay = z.object({
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
   guests: z.number().int().positive(),
 });
+export const availability = stay.partial({ guests: true });
 export const booking = stay.extend({ unitId: z.enum(["studio", "cottage"]) });
 
-export function validate({ checkIn, checkOut }: z.infer<typeof stay>) {
+export function validate({ checkIn, checkOut }: z.infer<typeof availability>) {
   if (checkIn < new Date().toISOString().slice(0, 10))
     return "Check-in is in the past.";
   if (checkOut <= checkIn) return "Check-out must be after check-in.";
@@ -147,14 +148,14 @@ export class BookingCalendar extends DurableObject {
     return this.sql.exec("SELECT * FROM units ORDER BY maxGuests").toArray();
   }
 
-  checkAvailability(input: z.infer<typeof stay>) {
-    const { guests, checkOut, checkIn } = stay.parse(input);
+  checkAvailability(input: z.infer<typeof availability>) {
+    const { guests, checkOut, checkIn } = availability.parse(input);
     const error = validate(input);
     if (error) return { error };
     const units = this.sql
       .exec(
         `SELECT * FROM units WHERE ${available} ORDER BY maxGuests`,
-        guests,
+        guests ?? 0,
         checkOut,
         checkIn,
       )

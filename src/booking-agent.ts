@@ -21,7 +21,7 @@ export class BookingAgent extends DurableObject<Env> {
         const id = /^booking-([a-f0-9]{32})$/.exec(operationId)?.[1];
         if (!id) return;
         return {
-          system: `${system}\nThe workflow for booking ${id} finished. Check listBookings now and briefly update the guest about that booking using the fresh result.`,
+          system: `${system}\nThe workflow for booking ${id} finished. Briefly update the guest on its current status.`,
           activeTools: ["listBookings"],
           toolChoice:
             step === 0 ? { type: "tool", toolName: "listBookings" } : "none",

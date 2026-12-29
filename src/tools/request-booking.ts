@@ -9,7 +9,7 @@ export const bookingRequest = (
 ) =>
   tool({
     description:
-      "Request a five-minute hold for host review only after explicit guest confirmation.",
+      "Request a five-minute hold for host review. Choosing an offered unit is sufficient consent. Ask for any missing stay details, including guest count. A hold is not a confirmed booking.",
     inputSchema: booking,
     execute: (input, { toolCallId }) =>
       requestBooking(ctx, { guestId, chat }, input, chat + ":" + toolCallId),
