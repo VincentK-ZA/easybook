@@ -119,4 +119,10 @@ title: "Check AI app requirements"
 
     I’ll commit the email changes and check Cloudflare’s current options for a demo inbox and local testing.
 
-*2 tool calls*
+*5 tool calls*
+
+## Assistant · 2026-12-29T18:36:06.894Z
+
+    Cloudflare now offers a `workers.dev` email address in beta. I’ll update the config and README in a separate commit, then check that the project’s pinned CLI accepts the setting.
+
+*5 tool calls*

@@ -41,11 +41,15 @@ inventory and the workflow coordinates the steps in [BookingWorkflow](src/bookin
 
 ## Email demo
 
-After deploying the Worker, use Cloudflare Email Routing on a domain or
-subdomain dedicated to the demo. Check existing mail delivery before changing
-MX records. Create a custom address such as `book@example.com` with the
-**Send to a Worker** action targeting `easybook`. Only route the demo
-address. Incoming messages can consume AI credits.
+Cloudflare offers [workers.dev email](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#receive-email-on-workersdev)
+(beta). After deploying, open the easybook Worker in the Cloudflare
+dashboard and enable its workers.dev email address. The demo address is
+`easybook@vincent-v-kruger.workers.dev`. No custom domain or MX changes
+are needed. Incoming messages can consume AI credits.
+
+The pinned cf 1.4.0 types only accept a boolean for `workersDev`. Recheck
+the dashboard after each deploy because deployment can reset the address
+until the CLI supports `workersDev: { url: true, email: true }`.
 
 1. Email “Which units fit three guests next weekend?” in the plain-text body.
    Include a text part, keep the email under 512 KB and the request under
