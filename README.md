@@ -39,6 +39,11 @@ pnpm exec cf auth login
 pnpm dev
 ```
 
-To test bookings without Cloudflare credentials, run `EASYBOOK_OFFLINE=1 pnpm dev`
-after installing dependencies. In another terminal, run
-`node scripts/test-bookings.mjs http://localhost:5173` using the URL printed by Vite.
+## Tests
+
+After `pnpm install`, both suites run without Cloudflare credentials.
+
+- `pnpm test` runs unit tests alongside the source in `src/`.
+- `pnpm test:integration` starts an isolated offline Worker, runs the booking tests in `tests/integration/`, then stops the Worker.
+
+CI runs both commands. To also check the five-minute hold timeout and late decisions locally, run `pnpm test:integration --expiry`.

@@ -1,3 +1,4 @@
+import type { Booking } from "./booking.ts";
 import { bookingUpdate } from "./telegram.ts";
 import type { Env } from "./booking-agent.ts";
 import {
@@ -50,7 +51,9 @@ export class BookingWorkflow extends WorkflowEntrypoint<Env, Params> {
     const { guestId, chat } = event.payload;
     const id = event.instanceId;
     const calendar = this.ctx.exports.BookingCalendar.getByName("easybook");
-    let row = await step.do("Hold unit", () => calendar.hold(guestId, id));
+    let row = await step.do<Booking>("Hold unit", () =>
+      calendar.hold(guestId, id),
+    );
     const telegramId = /^telegram-(\d+)$/.exec(chat ?? "")?.[1];
     if (row.status === "pending") {
       if (telegramId) {
@@ -73,7 +76,7 @@ export class BookingWorkflow extends WorkflowEntrypoint<Env, Params> {
           if (Date.now() < row.expiresAt! * 1000) throw error;
         }
       }
-      row = await step.do("Resolve booking", () =>
+      row = await step.do<Booking>("Resolve booking", () =>
         calendar.resolve(guestId, id),
       );
     }

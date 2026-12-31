@@ -4,8 +4,10 @@
   "scripts": {
     "prompts": "node scripts/export-prompts.mjs",
     "dev": "cf dev",
+    "test": "node --test src/*.test.ts",
+    "test:integration": "node tests/integration/bookings.test.ts",
     "build": "cf build",
-    "typecheck": "tsc --noEmit -p tsconfig.worker.json && svelte-check --tsconfig ./tsconfig.client.json"
+    "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.test.json && svelte-check --tsconfig ./tsconfig.client.json"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
@@ -13,6 +15,7 @@
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/markdown-it": "^14.2.0",
+    "@types/node": "^24.19.5",
     "cf": "1.4.0",
     "prettier": "3.10.3",
     "svelte-check": "^4.8.2",

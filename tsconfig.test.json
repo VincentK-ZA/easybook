@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.worker.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "vite/client", "node"]
+  },
+  "include": ["src/*.test.ts", "tests/**/*.test.ts", "src/index.ts"]
+}
