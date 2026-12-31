@@ -30,9 +30,10 @@ export class BookingAgent extends DurableObject<Env> {
 
   private harness = new ThinkHarness({
     model: createAI({ binding: this.env.AI })("openai/gpt-6-luna"),
-    system: buildSystemPrompt(
-      this.ctx.id.name?.startsWith("telegram-") ? "telegram" : "web",
-    ),
+    system: () =>
+      buildSystemPrompt(
+        this.ctx.id.name?.startsWith("telegram-") ? "telegram" : "web",
+      ),
     tools: bookingTools(this.ctx, this.ctx.id.name!),
     hooks: {
       beforeTurn: ({ operationId, step, system, messages }) => {
