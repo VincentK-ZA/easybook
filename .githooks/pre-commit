@@ -2,4 +2,4 @@
 set -eu
 
 pnpm prompts
-git add -- .prompts/*.md
+git add -- PROMPTS.md .prompts/*.md

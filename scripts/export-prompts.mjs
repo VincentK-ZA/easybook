@@ -103,6 +103,30 @@ async function exportSession(file) {
   return messages
 }
 
+async function writeIndex() {
+  const chats = []
+  for (const file of await readdir(output)) {
+    if (!/^[\w-]+\.md$/.test(file)) continue
+    const transcript = await readFile(join(output, file), 'utf8')
+    const title = transcript.match(/^---\ntitle: (.+)\n---/u)?.[1]
+    const name = title ? JSON.parse(title) : 'Untitled chat'
+    const first = transcript.match(/^## (?:User|Assistant) · (.+)$/m)?.[1]
+    if (!first || !Number.isFinite(Date.parse(first))) throw Error('Missing timestamp in ' + file)
+    const start = new Date(first).toISOString()
+    const label = name.replace(/\s+/g, ' ').replace(/[\\[\]|`*_<>]/g, '\\$&')
+    chats.push({ start, file, label })
+  }
+  chats.sort((a, b) => a.start.localeCompare(b.start) || a.file.localeCompare(b.file))
+  const reset = '01a2bd5b-3edb-7641-9c84-04181a80dca8.md'
+  const note = chats.some(chat => chat.file === reset)
+    ? '\n\\* **Change of approach.** The current app grew from this minimal ThinkHarness demo. Earlier chats document the first prototype.\n'
+    : ''
+  const rows = chats.map(({ start, file, label }) =>
+    `| ${start.slice(0, 16).replace('T', ' ')} | [${label}](.prompts/${file})${file === reset ? ' \\*' : ''} |`)
+  await writeFile(join(root, 'PROMPTS.md'),
+    '# Prompts\n\n| Started (UTC) | Chat |\n| --- | --- |\n' + rows.join('\n') + '\n' + note)
+}
+
 const titles = await readTitles()
 let count = 0
 for (const directory of ['sessions', 'archived_sessions']) {
@@ -123,3 +147,4 @@ for (const directory of ['sessions', 'archived_sessions']) {
 }
 console.log('Exported %d messages to .prompts/.', count)
 if (!count) process.exitCode = 1
+if (!process.exitCode) await writeIndex()

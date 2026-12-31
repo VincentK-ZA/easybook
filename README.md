@@ -3,7 +3,9 @@
 An AI booking assistant for small accommodation providers. Guests can check
 availability and request a stay through web chat or Telegram.
 
-## [Try the live demo](https://easybook.vincent-v-kruger.workers.dev/)
+[Try the live demo](https://easybook.vincent-v-kruger.workers.dev/) · [Prompt history](PROMPTS.md)
+
+## Try a booking
 
 1. Ask “What’s available for three guests next weekend?” and request a stay.
 2. Open **Host review** in the same browser and approve the request within five minutes.
