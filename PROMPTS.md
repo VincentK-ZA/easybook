@@ -24,5 +24,6 @@
 | 2026-12-29 19:59 | [Add Telegram Markdown support](.prompts/01a2c362-aa91-7b92-abfd-ba7df8714634.md) |
 | 2026-12-31 11:00 | [Review app before submission](.prompts/01a2cbc0-d1c4-7520-bc01-4d4cf2777f30.md) |
 | 2026-12-31 11:57 | [Address engineering details](.prompts/01a2cbf4-95f4-7872-9dc4-820749b5e6d5.md) |
+| 2026-12-31 12:12 | [Add t.me bot link to README](.prompts/01a2cc03-5419-7042-ac62-1b1d8ac50d82.md) |
 
 \* **Change of approach.** The current app grew from this minimal ThinkHarness demo. Earlier chats document the first prototype.
